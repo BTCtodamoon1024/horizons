@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.1.0</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.1</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -588,6 +588,20 @@ function surveyFog(){
  return marks
 }
 
+// Render only the active sailing party. Guild trading routes use separate markers.
+function mapParty(scale){
+ const list=convoy(),lead=boat.firstElementChild
+ while(boat.children.length>1)boat.lastElementChild.remove()
+ lead.setAttribute('transform','scale('+scale*(list.length===1?1:.65)+')')
+ for(let i=1;i<list.length;i++){
+  const v=lead.cloneNode(true),rank=Math.ceil(i/2),side=i%2?-1:1
+  v.setAttribute('transform','scale('+scale+') translate('+(-37*rank)+' '+(side*(rank===1?24:41))+') scale(.48)')
+  v.firstElementChild.setAttribute('fill','#145069')
+  v.lastElementChild.setAttribute('fill','#a0eced')
+  boat.append(v)
+ }
+}
+
 function oceanChart(){
  if(distant(s.p,target)&&!worldwide){worldwide=true;zoom=1}
  terrain()
@@ -606,7 +620,7 @@ end.textContent='取消远航 · '+ports[s.finalPort]
  let hop=document.getElementById('hop')
  hop.hidden=!(n>s.f&&stop!=null);hop.textContent='先到'+ports[stop];hop.onclick=()=>{s.finalPort??=target;plan(stop)}
  }
- boat.firstElementChild.setAttribute('transform','scale('+((worldwide?.67:.84)/zoom)+')')
+ mapParty((worldwide?.67:.84)/zoom)
 
  charted.innerHTML=surveyFog()+s.seen.map(i=>project(ocean.points[i])).map(i=>'<circle cx="'+i[0]+'" cy="'+i[1]+'" r="'+(worldwide?23:72)+'" fill="url(#knownSea)"/>').join('')
  const r=oceanRoute(s.p,target)
@@ -866,7 +880,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.0　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.1　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -918,10 +932,10 @@ body.underway{overflow:hidden}
 #voyage #exploreLand,#voyage #outpost{background:#995125}
 #voyage button[hidden]{display:none}
 @media(max-width:780px){#voyage #weatherSea{font-size:11px}}
-</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.0</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.1</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <canvas id="swell"></canvas>
-<section style="top:2%"><strong id="legName"></strong><div id="bearing"></div><div id="weatherSea"></div><progress id="sailed" max="1"></progress></section>
+<section style="top:2%"><strong id="legName"></strong>　<span style="color:#a7e7d8;font-size:13px" id="partyCount"></span><div id="bearing"></div><div id="weatherSea"></div><progress id="sailed" max="1"></progress></section>
 <section style="bottom:3%"><button id="salvage" hidden>打捞</button><button id="exploreLand" hidden>探险</button><button id="outpost" hidden>隐港</button><span id="steering"><button id="portTurn">◀ 左舵</button><button id="starTurn">右舵 ▶</button></span><button id="passPort" hidden>驶离港区</button><button id="moor" hidden>抛锚</button><button id="reverseSea">掉头返航</button><button id="pilot"></button><span id="speedSlot"></span><small id="hintSea"></small></section>
 </div>
 <script>
@@ -1225,7 +1239,7 @@ function begin(){
  original=rate.nextSibling;$('speedSlot').append(rate)
  direction(false);returned=false;miles=0;axis=heading
  track=[];landingLog=[];port=-1;waiting=s.p;place(0);unit=Math.max(60,60*fleetSpeed()*shipSpeed()/12)
- boat.firstElementChild.setAttribute('transform','scale('+1.2/zoom+')')
+ mapParty(1.2/zoom);startParty()
  toggle(mode.value==='hand')
  panel.hidden=false;document.body.classList.add('underway')
 }
@@ -1341,11 +1355,64 @@ function life(W,H,t){
  }
  g.restore()
 }
-function flagship(){
+let party=[],escorts=[]
+function startParty(){
+ party=convoy()
+ escorts=party.slice(1).map((ship,i)=>({ship,slot:i+1,angle:heading,phase:i*1.8,x:null,y:null}))
+ $('partyCount').textContent='出航 '+party.length+' 艘'
+ $('partyCount').title=party.map((v,i)=>(i?'随行':'旗舰')+' · '+v.name).join('  /  ')
+}
+function drawParty(W,H){
+ const local=manual||track.length>1
+ const size=party.length===1?(local?.45:1):Math.min(local?.44:.76,W/1000,H/1020)
+ const used=[[0,0]],moving=+rate.value>0&&!field.open&&!moored&&!blocked
+ const blend=+rate.value&&!field.open?1-Math.exp(-dt*5):0
+ for(const v of escorts){
+  const rank=Math.ceil(v.slot/2),side=v.slot%2?-1:1
+  const a=heading+PI+side*(rank===1?.82:.33)
+  const dist=(rank===1?200:375)*size
+  const safe=(x,y)=>{
+   if(Math.hypot(x-120*cos(goal),y-120*sin(goal))<78*size+14)return false
+   if(Math.abs(x)>W*.48-74*size||Math.abs(y)>H*.32-57*size)return false
+   if(used.some(([u,b])=>Math.hypot(x-u,y-b)<170*size))return false
+   if(local)for(const [u,b] of [[0,0],[42,0],[-42,0],[0,35],[0,-35]])
+    if(dry(X+(x+u*size)/K,Y+(y+b*size)/K))return false
+   return true
+  }
+  let x=dist*cos(a),y=dist*sin(a)
+  if(!safe(x,y)){
+   outer:for(const r of [dist,186*size,280*size,410*size])for(let j=1;j<=32;j++){
+    const b=a+Math.ceil(j/2)*(j%2?1:-1)*PI/16
+    if(safe(r*cos(b),r*sin(b))){x=r*cos(b);y=r*sin(b);break outer}
+   }
+  }
+  if(v.x!==null){
+   const nx=v.x+(x-v.x)*blend,ny=v.y+(y-v.y)*blend
+   if(safe(nx,ny)){x=nx;y=ny}
+  }
+  used.push([x,y]);v.x=x;v.y=y
+  v.angle=wrap(v.angle+wrap(heading-v.angle)*blend)
+  g.save();g.translate(x,y);g.scale(size*.81,size*.81)
+  if(moving){
+   g.save();g.rotate(v.angle)
+   for(let j=0;j<32;j++){
+    let d=(j*7+clock*80)%182
+    g.fillStyle='rgba(218,255,255,'+(.72*(1-d/182))+')'
+    for(const sign of [-1,1])g.fillRect(-33-d,sign*(16+d*.18+sin(j*71)*5),10,2.6)
+   }
+   g.restore()
+  }
+  drawHull(v.ship,v.angle,v.slot)
+  g.restore()
+ }
+ g.save();g.scale(size,size);drawHull(party[0],heading,0);g.restore()
+}
+
+function drawHull(v,bearing,slot){
  g.save()
- const size=[1,1.04,1.13,1.2,1.32,.94,1.16,1.02][s.navy[0].t]||1
+ const size=[1,1.04,1.13,1.2,1.32,.94,1.16,1.02][v.t]||1
  g.scale(size,size*.81)
- const base=g.getTransform(),angle=heading+sin(clock*1.7)*.018
+ const base=g.getTransform(),angle=bearing+sin(clock*1.7+slot*1.8)*.018
  g.rotate(angle)
  g.lineJoin='round'
  g.shadowColor='#021322';g.shadowBlur=9
@@ -1356,7 +1423,7 @@ function flagship(){
  path('M-64 -19h22v38h-22Z','#7b4125','#ffc66f',2)
  path('M39 0H93M-59 -16L90 0L-59 16','transparent','#f5e2b4',1.4)
  for(let j=-52;j<42;j+=9)for(let v of [-1,1]){g.fillStyle='#f6c97e';g.fillRect(j,v*19,3,3)}
- const spars=[[-42,32],[-7,51],[31,39]].sort((a,b)=>(a[0]-b[0])*sin(angle))
+ const spars=(v.t===0?[[-8,60]]:[1,5,6].includes(v.t)?[[-27,49],[19,40]]:[[-42,32],[-7,51],[31,39]]).sort((a,b)=>(a[0]-b[0])*sin(angle))
  for(let [x,h] of spars){
   const px=x*cos(angle),py=x*sin(angle)
   g.setTransform(base);g.translate(px,py)
@@ -1369,12 +1436,12 @@ function flagship(){
    path('M-6 -36V36','transparent','#36231b',3)
    let grad=g.createLinearGradient(-7,0,21,0)
    ;['#a86c42','#efcca0','#fff8dd','#e6ae70'].forEach((v,i)=>grad.addColorStop(i/3,v))
-   path('M-6 -34 Q0 0 -6 34 L16 28Q28 0 16 -28Z',grad,'#895632')
+   path(v.t===5?'M-6 -36L-6 36L32 27Z':v.t===6?'M-6 -32L-6 32L19 22L25 -25Z':'M-6 -34 Q0 0 -6 34 L16 28Q28 0 16 -28Z',grad,'#895632')
    for(let k=-20;k<=20;k+=10)path('M-3 '+k+'Q8 '+(k+1)+' 19 '+k,'transparent','#a9784e80',.9)
    g.restore()
   }
   g.translate(0,-h);g.rotate(windDir)
-  path('M0 0Q8 -5 16 '+(sin(clock*5)*3)+'L28 -3L23 2L28 7Q13 3 0 8Z','#ce3f21','#ffe29d',1)
+  path('M0 0Q8 -5 16 '+(sin(clock*5)*3)+'L28 -3L23 2L28 7Q13 3 0 8Z',slot?'#05768c':'#ce3f21','#ffe29d',1)
  }
  g.restore()
 }
@@ -1416,7 +1483,7 @@ function paint(u){
  g.save();g.rotate(goal);g.shadowColor='#372007';g.shadowBlur=5
  path('M105 -12L129 0 105 12 110 0Z','#ffcc59','#fff3c1',2)
  path('M136 0H169','transparent','#ffdf88',2);g.restore()
- g.save();if(manual||track.length>1)g.scale(.45,.45);flagship();g.restore()
+ drawParty(W,H)
  if(storm)for(let i=0;i<240;i++){g.fillStyle='#daefff70';g.fillRect(i*173%W-W/2,(i*97+t*470)%H-H/2,1,12)}
  $('weatherSea').textContent=clock<toastUntil?toast:manual?('风向 '+deg(windDir)+' · 流向 '+deg(flowDir)+' · '+(shoal?'浅滩 · 减速':'旗舰耐久 '+s.navy[0].hp+'%')):'已测绘 '+Object.keys(journal().cells).length+' 格 · 探险声望 '+journal().fame
  if(manual||track.length>1){
