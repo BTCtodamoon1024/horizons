@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.1.1</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.2</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -880,7 +880,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.1　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.2　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -932,7 +932,7 @@ body.underway{overflow:hidden}
 #voyage #exploreLand,#voyage #outpost{background:#995125}
 #voyage button[hidden]{display:none}
 @media(max-width:780px){#voyage #weatherSea{font-size:11px}}
-</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.1</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.2</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <canvas id="swell"></canvas>
 <section style="top:2%"><strong id="legName"></strong>　<span style="color:#a7e7d8;font-size:13px" id="partyCount"></span><div id="bearing"></div><div id="weatherSea"></div><progress id="sailed" max="1"></progress></section>
@@ -1232,6 +1232,7 @@ function aim(u){
  return atan2(q.y-p.y,q.x-p.x)
 }
 function begin(){
+ visitors=[];lastLife=0
  oldMap=worldwide;worldwide=true;zoom=10;chartDraw()
  ground.src='planet.jpg'
  len=course.getTotalLength();heading=goal=aim(0);storm=weather()===3
@@ -1315,33 +1316,86 @@ $('salvage').onclick=()=>{
  record(msg);notifySea(msg);salvage=null
 }
 
+// Each visitor navigates in chart coordinates. Only projection uses the camera.
+let visitors=[],lastLife=0
+function populate(kind,W,H,initial){
+ const bird=kind==='bird',trader=kind==='ship'
+ for(let tries=0;tries<28;tries++){
+  let a=(Math.random()-.5)*W,b=(Math.random()-.5)*H
+  if(!initial){
+   if(Math.random()<.5)a=Math.sign(a)*(W/2+55)
+   else b=Math.sign(b)*(H/2+55)
+  }
+  if(Math.hypot(a,b)<135)continue
+  const x=cycle(X+a/K),y=Y+b/K
+  if(!bird&&dry(x,y))continue
+  const dir=initial?Math.random()*2*PI:atan2(-b,-a)+(Math.random()-.5)*2.1
+  if(!bird&&dry(x+cos(dir)*22,y+sin(dir)*22))continue
+  return {kind,x,y,dir,aim:dir,phase:Math.random()*2*PI,
+   speed:bird?32+Math.random()*36:trader?9+Math.random()*12:17+Math.random()*18,
+   next:clock+Math.random()*3,variant:Math.random(),large:kind==='fish'&&Math.abs(y-5400)>1900&&Math.random()<.34}
+ }
+}
+function moveVisitor(v,elapsed){
+ const air=v.kind==='bird',ship=v.kind==='ship'
+ if(clock>=v.next){
+  v.next=clock+(ship?4:1.1)*(1+Math.random()*2)
+  v.aim=v.dir+(Math.random()-.5)*(ship?1.3:air?3.8:2.4)
+ }
+ const turn=elapsed*(air?1.85:ship?.54:1.2)
+ v.dir+=Math.max(-turn,Math.min(turn,wrap(v.aim-v.dir)))
+ const d=v.speed*elapsed*(1+.11*sin(clock*1.5+v.phase))
+ const clear=(angle,len)=>{
+  for(let n=1;n<=Math.ceil(len);n++){
+   const step=Math.min(n,len)
+   if(dry(v.x+step*cos(angle),v.y+step*sin(angle)))return false
+  }
+  return true
+ }
+ if(!air&&!clear(v.dir,d+14)&&!clear(v.aim,d+14)){
+  for(const angle of [.7,-.7,1.4,-1.4,2.3,-2.3,PI]){
+   if(clear(v.dir+angle,d+14)){v.aim=v.dir+angle;v.next=clock+4;break}
+  }
+ }
+ if(air||clear(v.dir,d)){
+  v.x=cycle(v.x+d*cos(v.dir));v.y+=d*sin(v.dir)
+ }
+}
 function life(W,H,t){
+ const elapsed=Math.max(0,t-lastLife)
+ lastLife=t
+ const initial=!visitors.length
+ if(initial)visitors=Array.from({length:14},(_,i)=>populate(i<6?'bird':i<10?'fish':'ship',W,H,true))
+ if(elapsed)visitors.forEach((v,i)=>{
+  if(!v||Math.abs(dx(v.x,X)*K)>W/2+125||Math.abs((v.y-Y)*K)>H/2+125){
+   visitors[i]=populate(i<6?'bird':i<10?'fish':'ship',W,H,false)
+  }else moveVisitor(v,elapsed)
+ })
  g.save()
- const set=(a,b)=>{g.setTransform(base);g.translate(a,b)}
  const base=g.getTransform()
- function water(a,b){return !manual||!dry(X+a/K,Y+b/K)}
- for(let j=0;j<4;j++){
-  let a=W*.24+j*23+cos(t*.23)*54,b=H*-.24+sin(t*.4+j)*12
-  set(a,b);g.lineWidth=2;g.strokeStyle='#edf7e8';g.beginPath()
-  g.moveTo(-10,4*sin(t*6+j));g.quadraticCurveTo(-3,-4,0,3);g.quadraticCurveTo(4,-4,10,4*sin(t*6+j));g.stroke()
- }
- for(let j=0;j<3;j++){
-  const a=-(W*.38)+cos(t*.31+j*.3)*66,b=H*.18+23*j+sin(t*.7+j)*8
-  if(!water(a,b))continue
-  set(a,b);g.rotate(-.42);g.globalAlpha=.55+.35*sin(t*3+j)
-  if(Math.abs(Y-5400)>2300&&j===0)g.scale(2.3,2.3)
-  path('M-18 1Q-7 -5 -5 -4L-8 -10Q-1 -9 1 -5Q12 -5 17 1Q8 6 -15 3L-23 8L-20 0L-23 -6Z','#073147','#70bfd1')
-  path('M-23 5Q0 12 15 3','transparent','#dbffff',1)
- }
- g.globalAlpha=1
- for(let j=0;j<2;j++){
-  const a=((t*(j?15:9)+W*.33+j*W*.5)%W)-W/2,b=(j?-.23:.245)*H+sin(t*.35)*13
-  if(!water(a,b)||Math.hypot(a,b)<125)continue
-  set(a,b);g.rotate(j?.15:-.15)
-  path('M-28 -6L12 -6L27 0L12 6H-28Z','#6b321d','#edba66')
-  path('M-17 -14Q-11 0 -17 14L-5 12Q0 0 -5 -12ZM1 -10Q5 0 1 10L10 8L10 -8Z','#fff0be','#806446')
-  path('M-12 0L-38 -5L-34 2Z',j?'#af3224':'#306993')
-  path('M10 5L-48 12M10 -5L-48 -12','transparent','#bcf6ff',1)
+ for(const v of visitors){
+  if(!v)continue
+  const a=dx(v.x,X)*K,b=(v.y-Y)*K
+  if(Math.abs(a)>W/2+70||Math.abs(b)>H/2+70)continue
+  g.save();g.translate(a,b);g.rotate(v.dir)
+  if(v.kind==='bird'){
+   const flap=sin(t*(5+v.variant*3)+v.phase)
+   g.lineWidth=2;g.strokeStyle='#edf7e8';g.beginPath()
+   g.moveTo(-3+flap*5,-12);g.quadraticCurveTo(5,-5,-1,0);g.quadraticCurveTo(5,5,-3+flap*5,12);g.stroke()
+   path('M-5 0L5 0','transparent','#fff6d6',2.7)
+  }else if(v.kind==='fish'){
+   g.globalAlpha=.55+.35*sin(t*3+v.phase)
+   if(v.large)g.scale(2.3,2.3)
+   path('M-18 1Q-7 -5 -5 -4L-8 -10Q-1 -9 1 -5Q12 -5 17 1Q8 6 -15 3L-23 8L-20 0L-23 -6Z','#073147','#70bfd1')
+   path('M-23 5Q0 12 15 3','transparent','#dbffff',1)
+  }else{
+   const size=.86+v.variant*.38;g.scale(size,size)
+   path('M-28 -6L12 -6L27 0L12 6H-28Z','#6b321d','#edba66')
+   path('M-17 -14Q-11 0 -17 14L-5 12Q0 0 -5 -12ZM1 -10Q5 0 1 10L10 8L10 -8Z','#fff0be','#806446')
+   path('M-12 0L-38 -5L-34 2Z',v.variant>.5?'#af3224':'#306993')
+   path('M10 5L-48 12M10 -5L-48 -12','transparent','#bcf6ff',1)
+  }
+  g.restore()
  }
  g.setTransform(base)
  const dusk=Math.max(0,1-Math.abs((daysUsed%1)-.59)*9)
@@ -1372,7 +1426,6 @@ function drawParty(W,H){
   const a=heading+PI+side*(rank===1?.82:.33)
   const dist=(rank===1?200:375)*size
   const safe=(x,y)=>{
-   if(Math.hypot(x-120*cos(goal),y-120*sin(goal))<78*size+14)return false
    if(Math.abs(x)>W*.48-74*size||Math.abs(y)>H*.32-57*size)return false
    if(used.some(([u,b])=>Math.hypot(x-u,y-b)<170*size))return false
    if(local)for(const [u,b] of [[0,0],[42,0],[-42,0],[0,35],[0,-35]])
@@ -1480,9 +1533,6 @@ function paint(u){
  if(manual)objectsAtSea(W,H)
  $('salvage').hidden=!manual||!salvage
  if(salvage)$('salvage').textContent=salvage.distress?'救援':'打捞'
- g.save();g.rotate(goal);g.shadowColor='#372007';g.shadowBlur=5
- path('M105 -12L129 0 105 12 110 0Z','#ffcc59','#fff3c1',2)
- path('M136 0H169','transparent','#ffdf88',2);g.restore()
  drawParty(W,H)
  if(storm)for(let i=0;i<240;i++){g.fillStyle='#daefff70';g.fillRect(i*173%W-W/2,(i*97+t*470)%H-H/2,1,12)}
  $('weatherSea').textContent=clock<toastUntil?toast:manual?('风向 '+deg(windDir)+' · 流向 '+deg(flowDir)+' · '+(shoal?'浅滩 · 减速':'旗舰耐久 '+s.navy[0].hp+'%')):'已测绘 '+Object.keys(journal().cells).length+' 格 · 探险声望 '+journal().fame
