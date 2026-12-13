@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.0.4</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.0.5</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -206,7 +206,7 @@ function encounter(id,n,resume){
   const name=relics[islands.indexOf(target)]
   title='石峰后的海湾'
   text='退潮露出一艘沉船的龙骨。水手在岩洞中找到了「'+name+'」，还能带走一箱旧金币。'
-  option('登岛打捞','疲劳 +15 · 650 金 · 收藏遗珍',{relic:name,gold:650,tired:15,xp:40})
+  option('登岛打捞','疲劳 +15 · 650 金 · 收藏遗珍',{island:target,relic:name,gold:650,tired:15,xp:40})
   option('留下浮标，改日再来','保留线索 · 士气 +5',{mood:5})
  }
  illustration.style.backgroundImage=id===4?'url(ship.png)':''
@@ -233,7 +233,7 @@ function settle(n,e){
  if(e.ill)w.sick=1
  if(e.saved)w.saved++
  if(e.clue!=null)w.clue=e.clue
- if(e.relic){w.finds.push(s.p);w.clue=null}
+ if(e.relic){w.finds.push(e.island??s.p);w.clue=null}
  if(e.cargo!=null){const i=e.cargo;s.avg[i]=(s.h[i]*s.avg[i]-e.gold)/(s.h[i]+5);s.h[i]+=5}
  s.g+=e.gold||0;s.f-=e.food||0
  captain().xp=Math.min(900,captain().xp+(e.xp||0))
@@ -316,8 +316,7 @@ if(k<0&&s.h[i]<n)return alert('库存不足，请调小数量')
 if(k>0)return pay(price(i)*n,'买入'+goods[i],()=>s.h[i]+=n)
 let v=sell(i)*n;s.g+=v;s.h[i]-=n;draw('卖出收入 '+v+' 金')
 }
-function go(eventChoice={}){
-let n=days()
+function go(eventChoice={},n=days()){
 if(!n)return alert('请点击其他港口')
 if(n>s.f)return alert('请先补给')
 const danger=hazard(s.p,target);advanceDay(n);s.f-=n;let old=s.p;s.p=target;target=old
@@ -661,17 +660,27 @@ if(u>=.46&&eventId>=0){
  encounter(id,n,e=>{choice=e;last=performance.now();requestAnimationFrame(frame)})
  return
 }
-night=u*n%1>.65
-sea.style.filter=night?'brightness(.55) hue-rotate(18deg)':u*n%1>.48?'sepia(.44) saturate(1.45)':''
+night=helm.miles()*n%1>.65
+sea.style.filter=night?'brightness(.55) hue-rotate(18deg)':helm.miles()*n%1>.48?'sepia(.44) saturate(1.45)':''
 let {x:a,y:b}=course.getPointAtLength(course.getTotalLength()*u)
 boat.setAttribute('transform','translate('+a+' '+b+') rotate('+helm.paint(u)+')')
 report.textContent=(night?'☾ 夜航 ':'☀ 日航 ')+Math.floor(u*100)+'%'
-if(u<1)return requestAnimationFrame(frame)
+if(u<1&&!helm.returned())return requestAnimationFrame(frame)
 controls.forEach(e=>e.inert=false)
 helm.end();night=sailing=false;sea.style.pointerEvents='';sea.style.filter=''
-sea.classList.remove('rain','fog');let gift=!choice.label&&Math.random()<.25
+sea.classList.remove('rain','fog')
+const bill=helm.bill(n,choice)
+if(helm.returned()){
+ delete s.finalPort
+ advanceDay(bill);s.f-=bill
+ const fee=salary()*bill
+ s.g-=fee;wear(bill);settle(bill,choice)
+ const msg='返抵'+ports[s.p]+' · 航行 '+bill+' 天 · 消耗补给 '+bill+' 天 · 航费 '+fee+' 金'
+ record(msg);draw(msg);return
+}
+let gift=!choice.label&&Math.random()<.25
 if(gift)s.g+=120
-arrive(choice)
+arrive(choice,bill)
 if(gift)note.textContent+=' · 漂流箱 +120金'}
 requestAnimationFrame(frame)}
 draw()
@@ -803,7 +812,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.4　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.5　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -838,19 +847,20 @@ draw()
 #voyage small{display:block;color:#cae7e8}
 #voyage progress{display:block;width:100%;height:6px;accent-color:#ffcf77}
 body.underway{overflow:hidden}
-.underway #bridge #chart{position:fixed;left:12px;top:12px;width:21vw;z-index:501;border:1px solid #fada92;box-shadow:0 6px 30px #001c2a80}
+.underway #bridge #chart{position:fixed;left:12px;top:12px;width:24vw;z-index:501;border:1px solid #fada92;box-shadow:0 6px 30px #001c2a80}
 @media(max-width:780px),(max-height:520px){.underway #bridge #chart{visibility:hidden}#voyage section{font-size:13px;padding:4px 7px}#voyage button,#voyage select{padding:6px;font-size:14px}#voyage small{display:none}}
+@media(max-width:780px) and (min-height:620px){.underway #bridge #chart{visibility:visible;width:34vw;top:14%;left:3vw}}
 </style>
 <div id="voyage" hidden>
 <canvas id="swell"></canvas>
 <section style="top:2%"><strong id="legName"></strong><div id="bearing"></div><progress id="sailed" max="1"></progress></section>
-<section style="bottom:3%"><span id="steering"><button id="portTurn">◀ 左舵</button><button id="starTurn">右舵 ▶</button></span><button id="pilot"></button><span id="speedSlot"></span><small id="hintSea"></small></section>
+<section style="bottom:3%"><span id="steering"><button id="portTurn">◀ 左舵</button><button id="starTurn">右舵 ▶</button></span><button id="reverseSea">掉头返航</button><button id="pilot"></button><span id="speedSlot"></span><small id="hintSea"></small></section>
 </div>
 <script>
 const helm=(()=>{
 const $=id=>document.getElementById(id), panel=$('voyage'), c=$('swell'),g=c.getContext('2d'),mode=$('modeSea')
 const {sin,cos,atan2,PI}=Math,wrap=a=>atan2(sin(a),cos(a)),deg=a=>String(Math.round(a*180/PI+450)%360).padStart(3,'0')+'°'
-let heading,goal,clock,ox,oy,len,manual,desired,storm,held=0,trail=[],tile,original,dt,travel
+let back,returned,miles,axis,heading,goal,clock,ox,oy,len,manual,desired,storm,held=0,trail=[],tile,original,dt,travel
 function turn(v){held=v;desired=null}
 for(const [id,v] of [['portTurn',-1],['starTurn',1]]){
  const el=$(id)
@@ -865,10 +875,19 @@ function steer(e){
 }
 addEventListener('keydown',steer);addEventListener('keyup',steer);addEventListener('blur',()=>turn(0))
 c.onpointerdown=e=>{if(manual){held=0;desired=atan2(e.clientY-innerHeight*.49,e.clientX-innerWidth/2)}}
+function direction(home){
+ back=home
+ $('reverseSea').textContent=home?'转往目的港':'掉头返航'
+ $('legName').textContent=home?'返航 · '+ports[s.p]:ports[s.p]+'   ⟶   '+ports[target]
+}
+$('reverseSea').onclick=()=>{
+ direction(!back);turn(0)
+ heading=wrap(axis+(back?PI:0))
+}
 function toggle(m){
  manual=m;turn(0);$('steering').hidden=!m
  $('pilot').textContent=m?'交给自动':'手动掌舵'
- $('hintSea').textContent=m?'A / D 或 ← / → 转向，也可点海面定向 · 对准金色航标':'自动沿航线行驶 · 可随时接管'
+ $('hintSea').textContent=m?'A / D 或点海面转向 · 反向可返港 · 进度表示距出发港的比例':'自动沿航线行驶 · 可随时接管'
 }
 $('pilot').onclick=()=>toggle(!manual)
 function texture(){
@@ -895,7 +914,11 @@ function begin(){
  len=course.getTotalLength();heading=goal=aim(0);storm=weather()===3
  clock=ox=oy=travel=0;trail=[];tile??=texture()
  original=rate.nextSibling;$('speedSlot').append(rate)
- $('legName').textContent=ports[s.p]+'   ⟶   '+ports[target]
+ direction(false);returned=false;miles=0;axis=heading
+ const box=course.getBBox()
+ zoom=Math.max(1,Math.min(worldwide?10:5,930/box.width,510/box.height))
+ cx=box.x+box.width/2;cy=box.y+box.height/2;chartDraw()
+ boat.firstElementChild.setAttribute('transform','scale('+1.2/zoom+')')
  toggle(mode.value==='hand')
  panel.hidden=false;document.body.classList.add('underway')
 }
@@ -904,15 +927,28 @@ function step(u,ms,n){
  let speed=+rate.value
  if(!speed)return u
  clock+=dt
- goal=aim(u)
+ const tangent=aim(u)
+ if(manual&&desired===null&&!held)heading=wrap(heading+tangent-axis)
+ axis=tangent
+ goal=wrap(axis+(back?PI:0))
  let d=wrap((manual?desired??heading:goal)-heading),limit=dt*(manual?1.8:4*speed)
  heading=wrap(heading+(manual&&held?held*limit:Math.max(-limit,Math.min(limit,d))))
- let advance=manual?Math.max(0,cos(goal-heading)):1
+ const along=cos(axis-heading)
+ if(manual){
+  if(along<-.08&&!back)direction(true)
+  if(along>.08&&back)direction(false)
+  goal=wrap(axis+(back?PI:0))
+ }
+ const advance=manual?along:back?-1:1
  const ds=dt*92*Math.sqrt(speed)
  ox+=ds*cos(heading);oy+=ds*sin(heading);travel+=ds
  if(!trail.length||travel-trail.at(-1).s>3)trail.push({x:ox,y:oy,a:heading,s:travel})
  while(travel-trail[0].s>380)trail.shift()
- return Math.min(1,u+dt*advance*speed/(manual?Math.max(24,n*2.6):n*1.4))
+ const delta=dt*advance*speed/(manual?Math.max(24,n*2.6):n*1.4)
+ const next=Math.max(0,Math.min(1,u+delta))
+ miles+=Math.abs(next-u)
+ returned=next===0&&delta<0
+ return next
 }
 function path(d,fill,line,w=1){
  const p=new Path2D(d);g.fillStyle=fill;g.fill(p)
@@ -978,7 +1014,12 @@ function paint(u){
  $('sailed').value=u
  return heading*180/PI
 }
-function end(){panel.hidden=true;document.body.classList.remove('underway');original.before(rate);turn(0)}
-return {begin,step,paint,end,release:()=>turn(0)}
+function end(){zoom=1;cx=600;cy=350;panel.hidden=true;document.body.classList.remove('underway');original.before(rate);turn(0)}
+// Never spend provisions or wages reserved for an encounter.
+function bill(n,e){
+ const food=s.f-(e.food||0),cash=s.g+Math.min(0,e.gold||0)
+ return Math.min(food,salary()?Math.floor(cash/salary()):Infinity,Math.max(1,Math.ceil(miles*n-1e-7)))
+}
+return {begin,step,paint,end,bill,returned:()=>returned,miles:()=>miles,release:()=>turn(0)}
 })()
 </script>
