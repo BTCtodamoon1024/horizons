@@ -134,11 +134,11 @@ function fleetMarkers(){
  for(let f of g.fleet){
   if(!f.job)continue
   if(!worldwide&&distant(f.at,f.next))continue
-  let r=worldwide?oceanRoute(f.at,f.next):routes[f.at][f.next],fraction=1-(f.job.due-s.d)/f.job.d
+  let r=oceanRoute(f.at,f.next),fraction=1-(f.job.due-s.d)/f.job.d
   let path=document.createElementNS('http://www.w3.org/2000/svg','path')
   path.setAttribute('d','M'+r.join(' L'))
   const p=path.getPointAtLength(path.getTotalLength()*fraction)
-  markers+='<g transform="translate('+p.x+' '+(p.y-22*f.id)+')"><title>'+skippers[f.id]+' → '+ports[f.next]+' · 还需 '+(f.job.due-s.d)+' 天</title><circle r="10" fill="#092533" stroke="#7ff9d3" stroke-width="2"/><text y="5" style="font: bold 14px Georgia;stroke:none;fill:#96ffe5">'+(f.id+1)+'</text></g>'
+  markers+='<g transform="translate('+p.x+' '+(p.y-22*f.id/zoom)+') scale('+1/zoom+')"><title>'+skippers[f.id]+' → '+ports[f.next]+' · 还需 '+(f.job.due-s.d)+' 天</title><circle r="10" fill="#092533" stroke="#7ff9d3" stroke-width="2"/><text y="5" style="font: bold 14px Georgia;stroke:none;fill:#96ffe5">'+(f.id+1)+'</text></g>'
  }
  pins.insertAdjacentHTML('beforebegin','<g id="merchantShips" pointer-events="none">'+markers+'</g>')
 }

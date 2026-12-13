@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.0.2</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.0.3</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -469,11 +469,23 @@ pins.insertAdjacentHTML('beforebegin','<path id="course" fill="none" stroke-dash
 sea.insertAdjacentHTML('beforeend','<g id="boat" pointer-events="none"><image href="ship.png" x="-36" y="-61" width="72" height="72"/></g>')
 let worldwide=false,zoom=1,cx=600,cy=350,drag
 const distant=(a,b)=>a>=24||b>=24
-const oceanRoute=(a,b)=>ocean.paths[a][b].map(i=>ocean.points[i])
+function project([lon,lat]){
+ return worldwide?[(lon+180)*1200/360,(90-lat)*700/180]:[(lon+36)*1200/72,(58-lat)*20]
+}
+function passage(a,b){
+ const path=ocean.paths[a][b],result=[ocean.points[a]]
+ for(let j=1;j<path.length;j++){
+  let u=path[j-1],v=path[j],seg=ocean.edges[Math.min(u,v)+'-'+Math.max(u,v)]
+  result.push(...(u<v?seg:[...seg].reverse()).slice(1))
+ }
+ return result
+}
+const oceanRoute=(a,b)=>passage(a,b).map(project)
+
 function distance(a,b){
  if(!distant(a,b))return Math.hypot(x[b]-x[a],y[b]-y[a])
- let r=oceanRoute(a,b)
- return r.reduce((d,p,i)=>i?d+Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]):0,0)*2.45
+ let r=passage(a,b)
+ return r.reduce((d,p,i)=>i?d+Math.hypot(4.6*(p[0]-r[i-1][0]),5.45*(p[1]-r[i-1][1])):0,0)*2.45
 }
 function current(a,b){
  const path=ocean.paths[a][b]
@@ -485,11 +497,25 @@ function wind(a,b){
  const east=ocean.points[b][0]>ocean.points[a][0]
  return east===(Math.floor((s.d-1)/30)%2===0)?1.15:.85
 }
-function plan(b){
- worldwide=distant(s.p,b);target=b;zoom=1;draw()
+function plan(b,keep=false){
+ if(!keep){worldwide=distant(s.p,b);zoom=1}
+ target=b;draw()
 }
-sea.insertAdjacentHTML('afterbegin','<g id="globeArt" pointer-events="none"><defs><radialGradient id="blue"><stop stop-color="#246878"/><stop offset="1" stop-color="#082b41"/></radialGradient><pattern id="grid10" width="46" height="54.5" patternUnits="userSpaceOnUse"><path d="M46 0H0V55" fill="none" stroke="#f4db9a" opacity=".24"/></pattern></defs><rect width="1200" height="700" fill="url(#blue)"/><path d="'+ocean.land+'" fill="#d6bd86" stroke="#ffedbb" stroke-width=".9"/><rect width="1200" height="700" fill="url(#grid10)"/><g style="font:italic 20px Georgia;letter-spacing:4px;opacity:.65"><text x="287" y="275">大西洋</text><text x="820" y="540">印度洋</text><text x="1110" y="380">太平洋</text></g></g>')
-globeArt.insertAdjacentHTML('beforeend','<defs><radialGradient id="knownSea"><stop offset=".55" stop-color="black"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient><mask id="frontier"><rect width="1200" height="700" fill="white"/><g id="charted"></g></mask></defs><rect width="1200" height="700" fill="#122739" opacity=".48" mask="url(#frontier)"/>')
+sea.insertAdjacentHTML('afterbegin','<g id="globeArt" pointer-events="none"><image id="relief" width="1200" height="700" preserveAspectRatio="none"/><g id="geoNames"></g></g>')
+let lastChart
+function terrain(){
+ const file=worldwide?'planet.jpg':'region.jpg'
+ if(lastChart!==file)relief.setAttribute("href",file)
+ lastChart=file
+
+ let names=worldwide?[[-39,24,'北大西洋'],[-17,-28,'南大西洋'],[78,-24,'印度洋'],[155,16,'太平洋'],[-141,-16,'太平洋'],[-109,54,'北美洲'],[-60,-11,'南美洲'],[17,16,'非洲'],[91,48,'亚洲'],[135,-25,'澳大利亚'],[21,60,'欧洲'],[0,-77,'南极洲']]:[[-23,47,'北大西洋'],[6,37.5,'地中海'],[1,56,'北海'],[11,48,'阿尔卑斯山'],[-4,40,'伊比利亚半岛'],[10,28,'撒哈拉沙漠']]
+ if(zoom>2)names=worldwide?[[86,31,'青藏高原'],[85,28,'喜马拉雅山脉'],[115,15,'南海'],[126,28,'东海'],[136,39,'日本海'],[89,14,'孟加拉湾'],[66,14,'阿拉伯海'],[50,20,'阿拉伯半岛'],[13,23,'撒哈拉沙漠'],[22,-2,'刚果盆地'],[46,-21,'马达加斯加'],[-70,-24,'安第斯山脉'],[-60,-4,'亚马孙平原'],[-113,47,'落基山脉'],[-89,25,'墨西哥湾'],[-77,15,'加勒比海'],[11,47,'阿尔卑斯山'],[30,44,'黑海'],[107,43,'戈壁'],[120,2,'苏拉威西海']]:names
+ geoNames.innerHTML=names.map(([x,y,name])=>{
+  const [a,b]=project([x,y])
+  return '<text x="'+a+'" y="'+b+'" style="font-size:'+(16/zoom)+'px;letter-spacing:'+(4/zoom)+'px;fill:#ffefc5;stroke:#082839;stroke-width:'+(3/zoom)+';opacity:.82">'+name+'</text>'
+ }).join('')
+}
+globeArt.insertAdjacentHTML('beforeend','<defs><radialGradient id="knownSea"><stop offset=".55" stop-color="black"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient><mask id="frontier"><rect width="1200" height="700" fill="white"/><g id="charted"></g></mask></defs><rect width="1200" height="700" fill="#122739" opacity=".18" mask="url(#frontier)"/>')
 function viewOcean(){
  let a=600/zoom,b=350/zoom
  cx=Math.max(a,Math.min(1200-a,cx));cy=Math.max(b,Math.min(700-b,cy))
@@ -497,11 +523,11 @@ function viewOcean(){
 }
 function enlarge(k){
  if(sailing)return
- worldwide=true;zoom=Math.min(5,Math.max(1,zoom*k))
+ zoom=Math.min(worldwide?12:5,Math.max(1,zoom*k))
  draw()
 }
 sea.addEventListener('pointerdown',e=>{
- if(!worldwide||sailing||e.target.closest('#pins'))return
+ if(sailing||e.target.closest('#pins'))return
  drag=[e.clientX,e.clientY,cx,cy];sea.setPointerCapture(e.pointerId)
 })
 sea.addEventListener('pointermove',e=>{
@@ -510,10 +536,18 @@ sea.addEventListener('pointermove',e=>{
  cx=drag[2]+(drag[0]-e.clientX)*1200/r.width/zoom;cy=drag[3]+(drag[1]-e.clientY)*700/r.height/zoom;viewOcean()
 })
 sea.onlostpointercapture=()=>drag=null
+sea.addEventListener('wheel',e=>{
+ if(sailing||!e.deltaY)return
+ e.preventDefault()
+ const r=sea.getBoundingClientRect(),old=zoom
+ const dx=((e.clientX-r.left)/r.width-.5)*1200,dy=((e.clientY-r.top)/r.height-.5)*700
+ enlarge(e.deltaY<0?1.35:1/1.35)
+ cx+=dx*(1/old-1/zoom);cy+=dy*(1/old-1/zoom);viewOcean()
+},{passive:false})
 function oceanChart(){
- if(distant(s.p,target))worldwide=true
- globeArt.style.display=worldwide?'':'none'
- if(!worldwide)zoom=1;document.getElementById("mapMode")?.toggleAttribute("disabled",distant(s.p,target))
+ if(distant(s.p,target)&&!worldwide){worldwide=true;zoom=1}
+ terrain()
+ document.getElementById("mapMode")?.toggleAttribute("disabled",distant(s.p,target))
  viewOcean()
  const n=days(),path=ocean.paths[s.p][target]
  let stop=path.slice(1,-1).reverse().find(i=>i<ports.length&&duration(i)<=s.f)
@@ -528,34 +562,32 @@ end.textContent='取消远航 · '+ports[s.finalPort]
  let hop=document.getElementById('hop')
  hop.hidden=!(n>s.f&&stop!=null);hop.textContent='先到'+ports[stop];hop.onclick=()=>{s.finalPort??=target;plan(stop)}
  }
- boat.setAttribute('style','scale:'+1/zoom+';transform-origin:center;transform-box:fill-box')
- if(!worldwide)return false
- charted.innerHTML=s.seen.map(i=>'<circle cx="'+ocean.points[i][0]+'" cy="'+ocean.points[i][1]+'" r="108" fill="url(#knownSea)"/>').join('')
+ boat.firstElementChild.setAttribute('transform','scale('+((worldwide?.67:.84)/zoom)+')')
+
+ charted.innerHTML=s.seen.map(i=>project(ocean.points[i])).map(i=>'<circle cx="'+i[0]+'" cy="'+i[1]+'" r="108" fill="url(#knownSea)"/>').join('')
  const r=oceanRoute(s.p,target)
  course.setAttribute('d','M'+r.join(' L'))
  boat.setAttribute('transform','translate('+r[0]+')')
  const order=[s.p,target,...ports.map((_,i)=>i)].filter((v,i,a)=>a.indexOf(v)===i)
  let boxes=[]
  pins.innerHTML=order.map(i=>{
- let [a,b]=ocean.points[i],focus=i===target||i===s.p,col=i===s.p?'#7affc4':i===target?'#ff8549':s.seen.includes(i)?'#ffc76b':'#0d3341'
+ if(!worldwide&&i>=24)return ''
+ let [a,b]=project(ocean.points[i]),focus=i===target||i===s.p,col=i===s.p?'#7affc4':i===target?'#ff8549':s.seen.includes(i)?'#ffc76b':'#0d3341'
+ if(worldwide&&zoom<2&&!focus&&!s.seen.includes(i)&&![5,16,24,29,34,38,42,48,52,53,54,61].includes(i))return '<g onclick="plan('+i+',true)"><title>'+ports[i]+'</title><circle cx="'+a+'" cy="'+b+'" r="3.5" fill="#082531" stroke="#ffdf9c" stroke-width="1.5"/></g>'
  let w=ports[i].length*17+8,box
  for(let y of [-15,26,-38,49]){
- let x=a*zoom
+ let x=Math.min(1200*zoom-w/2,Math.max(w/2,a*zoom))
  if(!boxes.some(([u,v,l])=>Math.abs(u-x)<(l+w)/2&&Math.abs(v-b*zoom-y)<21)){box=[x,b*zoom+y,w];boxes.push(box);break}
  }
- return '<g transform="translate('+a+' '+b+') scale('+1/zoom+')" onclick="plan('+i+')"><title>'+ports[i]+' · '+exportsAt(i)+'</title><circle r="'+(focus?8:5)+'" fill="'+col+'" stroke="#fff2bb" stroke-width="2"/>'+(box?'<text y="'+(box[1]-b*zoom)+'">'+ports[i]+'</text>':'')+'</g>'
+ return '<g transform="translate('+a+' '+b+') scale('+1/zoom+')" onclick="plan('+i+',true)"><title>'+ports[i]+' · '+exportsAt(i)+'</title><circle r="'+(focus?8:5)+'" fill="'+col+'" stroke="#fff2bb" stroke-width="2"/>'+(box?'<text x="'+(box[0]-a*zoom)+'" y="'+(box[1]-b*zoom)+'">'+ports[i]+'</text>':'')+'</g>'
  }).reverse().join('')
  return true
 }
 
 function chartDraw(){
-if(oceanChart())return
-let r=routes[s.p][target]
-course.setAttribute('d','M'+r.join(' L'))
-boat.setAttribute('transform','translate('+(r[0][0]-40)+' '+r[0][1]+')')
-pins.innerHTML=ports.slice(0,24).map((a,i)=>{
-let [xx,yy]=routes[i][i][0], [dx,dy]=({3:[44,-6],14:[36,20],19:[-38,22],8:[0,-15],5:[-30,-13],7:[-32,-10],6:[30,10],23:[-42,20],12:[0,-13],11:[12,-13],10:[-20,-12],0:[35,4],2:[32,0]})[i]||[0,-13]
-return '<g transform="translate('+xx+' '+yy+')" onclick="target='+i+';draw()"><circle r="7" fill="'+(i==s.p?'#62ffc0':i==target?'#ff6b29':'#153748')+'" stroke="#ffe3a1" stroke-width="3"/><text x="'+dx+'" y="'+dy+'">'+a+'</text></g>'}).join('')
+ oceanChart()
+ course.style.vectorEffect='non-scaling-stroke'
+ course.style.strokeWidth='2px'
 }
 function init(){
 s.lv??=0;syncFleet();s.press??={};s.avg??=goods.map((a,i)=>base[i])
@@ -770,7 +802,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.2　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.3　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -789,9 +821,9 @@ fleetPanel()
 #chart{touch-action:none;aspect-ratio:12/7}
 #compass button{margin:0}
 </style>
-<nav id="compass"><button id="mapMode" onclick="worldwide=!worldwide;zoom=1;draw()">世界 / 近海</button><button onclick="enlarge(1.5)">放大</button><button onclick="enlarge(0.666666)">缩小</button><button onclick="zoom=1;draw()">复位</button><select id="destination" onchange="plan(+this.value)" aria-label="目的港"></select><span id="routeInfo"></span><button id="endPlan" hidden onclick="delete s.finalPort;draw()">取消远航</button><button id="hop" hidden></button></nav>
+<nav id="compass"><button id="mapMode" onclick="worldwide=!worldwide;zoom=1;draw()">世界 / 近海</button><button onclick="zoom=worldwide?8:3;[cx,cy]=project(ocean.points[target]);draw()">聚焦目的港</button><button onclick="enlarge(1.5)">放大</button><button onclick="enlarge(0.666666)">缩小</button><button onclick="zoom=1;draw()">复位</button><select id="destination" onchange="plan(+this.value)" aria-label="目的港"></select><span id="routeInfo"></span><button id="endPlan" hidden onclick="delete s.finalPort;draw()">取消远航</button><button id="hop" hidden></button></nav>
 <script>
-bridge.before(compass)
+bridge.before(compass);compass.insertAdjacentHTML("beforeend",'<small>滚轮缩放 · 拖动平移 · 地形数据 Natural Earth</small>')
 destination.innerHTML=ports.map((p,i)=>'<option value="'+i+'">'+p+' · '+regions[i][0]+'</option>').join('')
 draw()
 </script>
