@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.1.4</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.5</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -65,8 +65,8 @@ const salary=()=>upkeep()+mates.reduce((v,m,i)=>v+(active(i)?wage(i):0),0)
 const ration=()=>active(3)?(captain().quests[3]?1:2):4
 const premium=()=>captain().skills[2]*30+(active(2)?captain().quests[2]?160:80:0)
 function record(msg){const h=captain();h.log.unshift('第 '+s.d+' 天　'+msg);h.log.length=Math.min(30,h.log.length)}
-function landfall(n){
-const h=captain(),payroll=salary()*n
+function landfall(n,event={}){
+const h=captain(),payroll=Math.min(Math.max(0,s.g+Math.min(0,event.gold||0)),salary()*n)
 s.g-=payroll;wear(n)
 let xp=(s.seen.includes(s.p)?10:40)+n*2
 let text=ports[s.p]+'靠港 · 航费 '+payroll+' 金'
@@ -172,7 +172,7 @@ function forecast(){
  return -1
 }
 function encounter(id,n,resume){
- const w=watchState(),extra=s.f-n,free=s.g-salary()*n
+ const w=watchState(),extra=s.f-Math.max(0,n-helm.consumed()),free=s.g-salary()*n
  let options=[]
  function option(a,b,delta,allowed=true){options.push({a,b,delta,allowed})}
  let title,text
@@ -214,7 +214,7 @@ function encounter(id,n,resume){
  illustration.style.backgroundRepeat='no-repeat'
  illustration.style.backgroundPosition=id===4?'center':(id%2*100)+'% '+(id>=2?100:0)+'%'
  headline.textContent=title;tale.textContent=text
- where.textContent=ports[s.p]+' → '+ports[target]+'　航行暂停 · 预留航程后余粮 '+extra+' 天'
+ where.textContent=ports[s.p]+' → '+ports[target]+'　航行暂停 · 当前库存 '+s.f+' 天 · '+(extra<0?'预计缺粮 '+(-extra):'预计余粮 '+extra)+' 天'
  choices.replaceChildren()
  for(let o of options){
   let el=document.createElement('button');el.disabled=!o.allowed
@@ -235,7 +235,7 @@ function settle(n,e){
  if(e.clue!=null)w.clue=e.clue
  if(e.relic){w.finds.push(e.island??s.p);w.clue=null}
  if(e.cargo!=null){const i=e.cargo;s.avg[i]=(s.h[i]*s.avg[i]-e.gold)/(s.h[i]+5);s.h[i]+=5}
- s.g+=e.gold||0;s.f-=e.food||0
+ s.g+=e.gold||0
  captain().xp=Math.min(900,captain().xp+(e.xp||0))
  if(e.label)record(e.label+(e.gold?' · 金币 '+e.gold:'')+(e.relic?' · '+e.relic:'')+(e.ill?' · 船员染病，请休整':''))
 }
@@ -275,8 +275,31 @@ function settle(n,e){
 <aside id="bulletinBar"><button onclick="intel()">世界情报</button><span id="dailyNews"></span><b id="riskText"></b></aside>
 <script src="guild.js"></script>
 <script src="ocean.js"></script><script src="routes.js"></script><svg id="chart" viewBox="0 0 1200 700" preserveAspectRatio="none"><defs><pattern id="drops" width="24" height="48" patternUnits="userSpaceOnUse"><path stroke="#caf5ff" d="M12 4l-6 12M22 30l-5 10"/></pattern><radialGradient id="haze"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs><rect id="rain" x="-25" y="-50" width="1300" height="800" fill="url(#drops)"/><ellipse id="mist" cx="600" cy="350" rx="900" ry="560" fill="url(#haze)"/><g id="pins"></g></svg>
-<div><span id="trip"></span><select id="modeSea" aria-label="航行方式"><option value="auto">自动航行</option><option value="hand">自由航行</option></select><button onclick="go()">确认启航</button>
-<button onclick="pay((30-s.f)*ration(),'补给',()=>s.f=30)">补满物资</button>
+<style>
+#departure{display:grid;grid-template-columns:minmax(200px,1fr) auto auto;align-items:center;gap:10px 18px;text-align:left;background:linear-gradient(105deg,#103b45,#082534);border:1px solid #bc9657;padding:14px 18px;border-radius:9px;margin:10px 0}
+#departure>div{display:block;margin:0}
+#departure strong{color:#ffe7ae;font-size:19px}
+#departure small{display:block;color:#c5dfe3;line-height:1.6}
+#departure button,#departure select{margin:3px;padding:10px 14px;font-size:15px}
+#departure #stockUp,#room .stockPort{background:#ffc765;color:#282113;font-weight:bold;border:1px solid #ffdf96}
+#departure #launch{font-weight:bold;background:#196859;border:1px solid #87d5b8}
+#departure.risk #launch{background:#924224;border-color:#ffb786}
+#departure button:disabled,#room .stockPort:disabled{background:#25444c;color:#a4b8bd;border-color:#507077;cursor:default}
+#departure #outlook{grid-column:1/-1;border-top:1px solid #ffffff24;padding-top:8px;font-size:15px;line-height:1.55;color:#90ebc1}
+#departure.risk #outlook{color:#ffbc8a}
+#stockBar{width:100%;display:block;height:10px;accent-color:#6ee0bd}
+#seaFood{font-size:14px;color:#a5eccb}
+#seaFood.empty{color:#ffc18c;font-weight:bold}
+@media(max-width:1040px){#departure{grid-template-columns:1fr 1fr}#departure>div:first-child{grid-column:1/-1}}
+@media(max-width:640px){#departure{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px}#departure button,#departure select{font-size:14px;padding:9px 7px}#seaFood{font-size:12px}}
+</style>
+<section id="departure">
+<div><strong id="stockLabel"></strong><progress id="stockBar" max="30"></progress><small id="trip"></small></div>
+<div><button id="stockUp" onclick="buyStores(30)">补满补给</button><button id="stockLeg" onclick="buyStores(days())"></button><small id="stockPrice"></small></div>
+<div><select id="modeSea" aria-label="航行方式" onchange="showStores()"><option value="auto">自动航行</option><option value="hand">自由航行</option></select><button id="launch" onclick="go()">确认启航</button></div>
+<div id="outlook" aria-live="polite"></div>
+</section>
+<div>
 <button onclick="dockView()">造船厂</button>
 <button onclick="advanceDay(1);s.g+=50;draw('帮工收入50金')">帮工一天</button></div>
 <div><b id="note"></b><button id="job" onclick="s.q=1;draw('把信送到马德拉')"></button></div>
@@ -318,15 +341,16 @@ let v=sell(i)*n;s.g+=v;s.h[i]-=n;draw('卖出收入 '+v+' 金')
 }
 function go(eventChoice={},n=days()){
 if(!n)return alert('请点击其他港口')
-if(n>s.f)return alert('请先补给')
-const danger=hazard(s.p,target);advanceDay(n);s.f-=n;let old=s.p;s.p=target;target=old
+const danger=hazard(s.p,target);advanceDay(n);let old=s.p;s.p=target;target=old
 let t='航行 '+n+' 天，抵达'+ports[s.p]
-landfall(n);settle(n,eventChoice);if(s.finalPort===s.p)delete s.finalPort;else if(s.finalPort!=null)target=s.finalPort;pirateResult(danger);if(!s.seen.includes(s.p)){
+landfall(n,eventChoice);settle(n,eventChoice);if(s.finalPort===s.p)delete s.finalPort;else if(s.finalPort!=null)target=s.finalPort;pirateResult(danger);if(!s.seen.includes(s.p)){
  s.seen.push(s.p)
  if(s.p>=24){s.g+=150;record('首次测绘 '+ports[s.p]+' · 奖金 150 金');t+=' · 测绘奖励 150 金'}
 }
 if(s.q==1&&s.p==1){s.q=2;s.g+=600;t+='，交信获得600金'}
-draw(t)
+const warning=shortageResult(helm.shortage())
+draw(t+(warning?' · '+warning:''))
+if(warning&&town.open)receipt.textContent=warning
 }
 function draw(t='点击海图上的港口选择目的地'){
 info.textContent='晨曦号 · 第'+s.d+'天 · '+ports[s.p]+' · '+s.g+'金 · 补给'+s.f+'天 · 货舱'+load()+'/'+s.c+'吨 · 探索'+s.seen.length+'/19'
@@ -680,7 +704,7 @@ note.textContent=m>0?'酒馆消息 · '+goods[a.indexOf(m)]+' 预计每吨赚 '+
 draw=(t)=>{
 init();globe();oldDraw(t)
 info.textContent=info.textContent.replace('/19','/62').replace('晨曦号',()=>s.navy[0].name)+' · 声望 '+((s.done||0)*10+journal().fame)
-trip.textContent='目的港 '+ports[target]+' · '+days()+'天 · 航费 '+salary()*days()+' 金 · 供应 '+exportsAt(target); document.querySelector('[onclick*=补给]').textContent='补满 '+(30-s.f)*ration()+' 金'
+showStores()
 report.textContent=['晴朗','逆风','顺风','雷雨','薄雾'][weather()]+' · 目标 探索62港并购入远洋巨舰'
 if(s.navy.some(v=>v.t===4)&&s.seen.length==62)report.textContent='★ 达成海洋霸主'
 yard.innerHTML='<button onclick="hint()">酒馆消息</button><button onclick="dockView(true)">选购新船</button>'
@@ -707,10 +731,41 @@ const rows=Array.from(market.rows).slice(1)
 const priority=i=>supplies(s.p,i)?regions[s.p][1].indexOf(i):s.h[i]?3:4
 goods.map((_,i)=>i).sort((a,b)=>priority(a)-priority(b)).forEach(i=>rows[i].parentNode.append(rows[i]))
 }
+function buyStores(goal){
+ if(sailing)return
+ const count=Math.max(0,Math.min(30,goal)-s.f)
+ if(count)pay(count*ration(),'补给增加 '+count+' 天',()=>s.f+=count)
+}
+function showStores(){
+ const n=days(),gap=n-s.f,full=30-s.f,hand=modeSea.value==='hand'
+ const cost=full*ration(),wages=n*salary()
+ stockLabel.textContent='舰队补给　'+s.f+' / 30 天'
+ stockBar.value=s.f
+ trip.textContent=ports[s.p]+' → '+ports[target]+' · 预计 '+n+' 天 · 航费 '+wages+' 金 · 供应 '+exportsAt(target)
+ stockUp.disabled=!full||s.g<cost
+ stockUp.textContent=full?'补满至 30 天 · '+cost+' 金':'补给已满'
+ stockLeg.hidden=gap<=0||n>=30
+ stockLeg.disabled=gap*ration()>s.g
+ stockLeg.textContent='只补本程 +'+Math.max(0,gap)+' 天 · '+Math.max(0,gap)*ration()+' 金'
+ stockPrice.textContent='每天消耗 1 份 · 每份 '+ration()+' 金'+(full?' · 可补 '+full+' 天':'')+(s.g<cost?' · 现金不足':'')
+ departure.classList.toggle('risk',gap>0)
+ launch.textContent=gap>0?'冒险启航':'确认启航'
+ const status=gap>0?'预计断粮 '+gap+' 天'+(n>30?'，补满仍缺 '+(n-30)+' 天，可分段靠港补给':'，可在此补足'):'预计到港剩余 '+(-gap)+' 天补给'
+ outlook.textContent=(hand?'自由航行按实际航程结算。':'')+status+'。'+(gap>0||hand?'断粮后仍可航行，航速 75%，每天额外士气 −2、疲劳 +1（最多计 20 天）。':'')+(s.g<(hand?1:n)*salary()?' 航费不足，请先取款或帮工。':'')
+}
+function shortageResult(short){
+ if(!short)return ''
+ const w=watchState(),pen=Math.min(20,short),loss=Math.min(w.morale,pen*2),extra=Math.min(100-w.fatigue,pen)
+ w.morale-=loss;w.fatigue+=extra
+ const msg='断粮 '+short+' 天 · 士气 −'+loss+' · 额外疲劳 +'+extra+' · 可到港口休整'
+ record(msg)
+ return msg
+}
+
 go=()=>{
 let n=days()
 const required=modeSea.value==='hand'?1:n
-if(!n||required>s.f)return alert('请选择其他港口或补给')
+if(!n)return alert('请选择其他港口')
 if(s.g<required*salary())return alert('现金不足以支付航费，可帮工、取款或减少同行船只')
 if(sailing)return;if(zoom!==1){zoom=1;draw()}sailing=true;sea.style.pointerEvents='none'
 let controls=[...document.querySelectorAll('button,select,svg')].filter(e=>!document.getElementById("voyage").contains(e)&&!deck.contains(e)&&!story.contains(e)&&!e.disabled)
@@ -721,10 +776,10 @@ sea.classList.toggle('rain',weather()===3)
 sea.classList.toggle('fog',weather()===4)
 helm.begin();last=performance.now()
 function frame(t){
-u=helm.step(u,t-last,n);last=t
+u=helm.step(u,t-last,n);helm.consumeDays();last=t
 if(u>=.46&&eventId>=0&&helm.port()<0){
  helm.release();let id=eventId;eventId=-1
- encounter(id,n,e=>{choice=e;last=performance.now();requestAnimationFrame(frame)})
+ encounter(id,n,e=>{choice=e;s.f=Math.max(0,s.f-(e.food||0));last=performance.now();requestAnimationFrame(frame)})
  return
 }
 night=helm.miles()*n%1>.65
@@ -737,14 +792,15 @@ controls.forEach(e=>e.inert=false)
 helm.end();night=sailing=false;sea.style.pointerEvents='';sea.style.filter=''
 sea.classList.remove('rain','fog')
 const bill=helm.bill(n,choice)
+const short=helm.shortage()
 if(helm.port()>=0){target=helm.port();delete s.finalPort}
 if(helm.returned()){
  delete s.finalPort
- advanceDay(bill);s.f-=bill
- const fee=salary()*bill
+ advanceDay(bill)
+ const fee=Math.min(Math.max(0,s.g+Math.min(0,choice.gold||0)),salary()*bill)
  s.g-=fee;wear(bill);settle(bill,choice)
- const msg='返抵'+ports[s.p]+' · 航行 '+bill+' 天 · 消耗补给 '+bill+' 天 · 航费 '+fee+' 金'
- record(msg);draw(msg);if(helm.port()>=0)visit(0);return
+ const msg='返抵'+ports[s.p]+' · 航行 '+bill+' 天 · 消耗补给 '+(bill-short)+' 天 · 航费 '+fee+' 金'
+ record(msg);const warning=shortageResult(short);draw(msg+(warning?' · '+warning:''));if(helm.port()>=0)visit(0);return
 }
 let gift=!choice.label&&Math.random()<.06
 if(gift)s.g+=120
@@ -820,7 +876,7 @@ let [l,t]=[[35,69],[54,54],[38,34],[15,48],[70,40],[86,27]][k]
 return '<button class="'+(k==j?'sel':'')+'" style="left:'+l+'%;top:'+t+'%" onclick="visit('+k+')">'+a+'</button>'}).join('')
 let o=s.order||offer(),btn=(a,b)=>'<button onclick="'+b+'">'+a+'</button>'
 room.innerHTML=(j==3?paintHull(s.lv):'')+'<strong>'+places[j]+'</strong>　'+[
-'补给 '+s.f+' 天 · 疲劳 '+watchState().fatigue+' · '+(watchState().sick?'染病':'健康')+' '+btn('休整一天 '+(active(3)?0:20)+'金','rest()')+(watchState().clue==null?'':btn('藏宝图 · '+ports[watchState().clue],'markIsland()'))+btn('补满 '+(30-s.f)*ration()+' 金','supply()')+btn('查看航线','town.close();sea.scrollIntoView()'),
+'补给 '+s.f+' 天 · 疲劳 '+watchState().fatigue+' · '+(watchState().sick?'染病':'健康')+' '+btn('休整一天 '+(active(3)?0:20)+'金','rest()')+(watchState().clue==null?'':btn('藏宝图 · '+ports[watchState().clue],'markIsland()'))+'<button class="stockPort" onclick="supply()" '+(s.f>=30?'disabled':'')+'>'+(s.f>=30?'补给已满 · 30 天':'补满至 30 天 · '+(30-s.f)*ration()+' 金')+'</button>'+btn('查看航线','town.close();sea.scrollIntoView()'),
 regions[s.p][0]+' · 供应 '+exportsAt(s.p)+' '+btn('打开交易表','town.close();account.scrollIntoView()'),
 btn('招募伙伴 · 酒馆交谈','manage()')+'打听前往 '+ports[target]+' 的商机 '+btn('问老板','hint();room.append(note.textContent)')+(!s.q?btn('接送信任务','s.q=1;draw();visit(2)'):s.q==1?' 送信到马德拉':' 已送信'),
 ships[s.lv]+'领航 · 全队 '+s.c+' 吨 '+btn('管理舰队','dockView()')+btn('选购新船','dockView(true)'),
@@ -830,7 +886,7 @@ desc(o)+'<br>'+deliveryStatus(o)+'<br>'+(s.order?btn('定位交货港','target=s
 function cash(v){
 if(v>s.g||-v>s.bank)return alert('余额不足')
 s.g-=v;s.bank+=v;draw();visit(4)}
-function supply(){pay((30-s.f)*ration(),'补给',()=>s.f=30);visit(0)}
+function supply(){buyStores(30);visit(0)}
 function signOrder(){s.order=offer();target=s.order.p;draw();visit()}
 function cancelOrder(){if(confirm('取消订单？货物保留。')){s.order=null;draw();visit()}}
 function deliver(){
@@ -880,7 +936,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.4　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.5　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -889,7 +945,7 @@ bridge.innerHTML='<aside><div id="flagPanel"></div></aside>'
 bridge.append(sea,bulletinBar)
 bridge.firstChild.append(crewBar)
 bulletinBar.prepend(orderTag)
-bridge.after(deck)
+bridge.after(departure,deck)
 deck.insertAdjacentHTML('afterbegin','<button onclick="account.scrollIntoView()">交易</button><button onclick="dockView()">舰队</button><button onclick="bridge.scrollIntoView()">海图</button><button onclick="manage();chronicle.scrollIntoView()">日志</button>')
 fleetPanel()
 </script>
@@ -932,10 +988,10 @@ body.underway{overflow:hidden}
 #voyage #exploreLand,#voyage #outpost{background:#995125}
 #voyage button[hidden]{display:none}
 @media(max-width:780px){#voyage #weatherSea{font-size:11px}}
-</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.4</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.5</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <canvas id="swell"></canvas>
-<section style="top:2%"><strong id="legName"></strong>　<span style="color:#a7e7d8;font-size:13px" id="partyCount"></span><div id="bearing"></div><div id="weatherSea"></div><progress id="sailed" max="1"></progress></section>
+<section style="top:2%"><strong id="legName"></strong>　<span style="color:#a7e7d8;font-size:13px" id="partyCount"></span><div id="bearing"></div><div id="weatherSea"></div><div id="seaFood"></div><progress id="sailed" max="1"></progress></section>
 <section style="bottom:3%"><button id="salvage" hidden>打捞</button><button id="exploreLand" hidden>探险</button><button id="outpost" hidden>隐港</button><span id="steering"><button id="portTurn">◀ 左舵</button><button id="starTurn">右舵 ▶</button></span><button id="passPort" hidden>驶离港区</button><button id="moor" hidden>抛锚</button><button id="reverseSea">掉头返航</button><button id="pilot"></button><span id="speedSlot"></span><small id="hintSea"></small></section>
 </div>
 <script>
@@ -1039,7 +1095,7 @@ $('outpost').onclick=()=>{
  if(secret<0)return
  moored=true;turn(0);scan()
  const title=wonders[secret][2]
- fieldView(title,'隐秘商港　/　'+coords(),'<p>栈桥上有人招手，愿意交换淡水和补给。</p><button id="freshWater" '+(s.f>=30||s.g<50+Math.ceil(daysUsed)*salary()?'disabled':'')+'>50 金换 5 天补给 · 上限 30 天</button>')
+ fieldView(title,'隐秘商港　/　'+coords(),'<p>栈桥上有人招手，愿意交换淡水和补给。</p><button id="freshWater" '+(s.f>=30||s.g<50+Math.ceil(daysUsed)*salary()?'disabled':'')+'>50 金换 '+Math.min(5,30-s.f)+' 天补给 · 上限 30 天</button>')
  $('freshWater').onclick=()=>{s.g-=50;s.f=Math.min(30,s.f+5);fieldView(title,'补给装船','现有 '+s.f+' 天补给。')}
 }
 $('discoveries').onclick=()=>{
@@ -1065,7 +1121,7 @@ function sailingForce(){
 
 function scan(){
  near=-1
- for(let i=0;i<ports.length;i++)if(distTo(i)<13&&(near<0||distTo(i)<distTo(near)))near=i
+ for(let i=0;i<ports.length;i++)if(distTo(i)<=portRadius&&(near<0||distTo(i)<distTo(near)))near=i
  coastal=blocked
  for(let y=-7;y<=7&&!coastal;y++)for(let x=-7;x<=7;x++)if(x*x+y*y<=49&&Y+y>=0&&Y+y<10800&&dry(X+x,Y+y)){coastal=true;break}
  $('exploreLand').hidden=!(manual&&moored&&coastal&&near<0)
@@ -1137,7 +1193,7 @@ function location(u){
  return {x:cx,y:cy}
 }
 const shore=document.createElement('canvas'),ctx=shore.getContext('2d'),ground=new Image()
-const K=1.7
+const K=1.7,portRadius=21
 function landscape(W,H){
  const w=Math.ceil(W/K)+240,h=Math.ceil(H/K)+240
  if(!shoreView||Math.abs(X-shoreView.x)>100||Math.abs(Y-shoreView.y)>100||shore.width!==w||shore.height!==h||ground.naturalWidth&&!shoreView.art){
@@ -1164,7 +1220,7 @@ function landscape(W,H){
   const [x,y]=harbors[i],a=dx(x,X)*K,b=(y-Y)*K
   if(Math.abs(a)>W/2||Math.abs(b)>H/2)continue
   g.strokeStyle='#062634';g.fillStyle=i===target?'#ffe189':'#fff5d0'
-  g.beginPath();g.arc(a,b,13*K,0,2*PI);g.stroke();g.strokeStyle=g.fillStyle;g.lineWidth=2;g.stroke()
+  g.beginPath();g.arc(a,b,portRadius*K,0,2*PI);g.stroke();g.strokeStyle=g.fillStyle;g.lineWidth=2;g.stroke()
   drawPort(i,a,b)
  }
  for(let [id,name] of Object.entries(journal().sites)){
@@ -1231,7 +1287,20 @@ function aim(u){
  let p=course.getPointAtLength(len*u),q=course.getPointAtLength(Math.min(len,len*(u+.027)))
  return atan2(q.y-p.y,q.x-p.x)
 }
+let charged=0,short=0,emptyDay=false
+function consumeDays(){
+ const due=Math.max(0,Math.ceil(daysUsed-1e-7))
+ while(charged<due){
+  charged++;emptyDay=s.f<=0
+  if(emptyDay)short++
+  else s.f--
+ }
+ const live=$('seaFood')
+ live.classList.toggle('empty',emptyDay)
+ live.textContent=emptyDay?'断粮第 '+short+' 天 · 航速 75% · 士气 −'+Math.min(20,short)*2+' / 疲劳 +'+Math.min(20,short):'补给 · '+(charged?'今日已领，库存 ':'库存 ')+s.f+' 天'
+}
 function begin(){
+ daysUsed=charged=short=0;emptyDay=false;consumeDays()
  visitors=[];lastLife=simTime=0;camX=camY=screenX=screenY=undefined
  oldMap=worldwide;worldwide=true;zoom=10;chartDraw()
  ground.src='planet.jpg'
@@ -1249,6 +1318,7 @@ function step(u,ms,n){
  let speed=+rate.value
  if(!speed||port>=0||field.open)return u
  clock+=dt;simTime+=dt*speed
+ if(emptyDay||(!s.f&&daysUsed>=charged-1e-7))speed*=.75
  let ds=0
  if(manual||track.length>1){
   const fromX=X,fromY=Y
@@ -1599,11 +1669,10 @@ function paint(u){
 function end(){
  for(const pos of landingLog.slice(-5))record('海岸登陆 · '+pos)
  worldwide=oldMap;zoom=1;cx=600;cy=350;panel.hidden=true;document.body.classList.remove('underway');original.before(rate);turn(0)}
-// Never spend provisions or wages reserved for an encounter.
-function bill(n,e){
- const food=s.f-(e.food||0),cash=s.g+Math.min(0,e.gold||0)
- return Math.min(food,salary()?Math.floor(cash/salary()):Infinity,Math.max(1,Math.ceil(miles*n-1e-7)))
+function bill(){
+ if(!charged){daysUsed=1;consumeDays()}
+ return charged
 }
-return {begin,step,paint,end,bill,location,port:()=>port,returned:()=>returned,miles:()=>miles,release:()=>turn(0)}
+return {begin,step,paint,end,bill,consumeDays,consumed:()=>charged,shortage:()=>short,location,port:()=>port,returned:()=>returned,miles:()=>miles,release:()=>turn(0)}
 })()
 </script>
