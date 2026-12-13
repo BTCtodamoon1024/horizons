@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.0.3</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.0.4</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -275,7 +275,7 @@ function settle(n,e){
 <aside id="bulletinBar"><button onclick="intel()">世界情报</button><span id="dailyNews"></span><b id="riskText"></b></aside>
 <script src="guild.js"></script>
 <script src="ocean.js"></script><script src="routes.js"></script><svg id="chart" viewBox="0 0 1200 700" preserveAspectRatio="none"><defs><pattern id="drops" width="24" height="48" patternUnits="userSpaceOnUse"><path stroke="#caf5ff" d="M12 4l-6 12M22 30l-5 10"/></pattern><radialGradient id="haze"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs><rect id="rain" x="-25" y="-50" width="1300" height="800" fill="url(#drops)"/><ellipse id="mist" cx="600" cy="350" rx="900" ry="560" fill="url(#haze)"/><g id="pins"></g></svg>
-<div><span id="trip"></span><button onclick="go()">确认启航</button>
+<div><span id="trip"></span><select id="modeSea" aria-label="航行方式"><option value="auto">自动航行</option><option value="hand">手动掌舵</option></select><button onclick="go()">确认启航</button>
 <button onclick="pay((30-s.f)*ration(),'补给',()=>s.f=30)">补满物资</button>
 <button onclick="dockView()">造船厂</button>
 <button onclick="advanceDay(1);s.g+=50;draw('帮工收入50金')">帮工一天</button></div>
@@ -466,7 +466,7 @@ for(let i=0;i<a.length;i++)a[i]=(v=.96*v+.04*(Math.random()-.5))*Math.sin(i/1018
 let o=A.createBufferSource();o.buffer=b;o.connect(A.destination);o.start()}
 },390)}
 pins.insertAdjacentHTML('beforebegin','<path id="course" fill="none" stroke-dasharray="6 6"/>')
-sea.insertAdjacentHTML('beforeend','<g id="boat" pointer-events="none"><image href="ship.png" x="-36" y="-61" width="72" height="72"/></g>')
+sea.insertAdjacentHTML('beforeend','<g id="boat" pointer-events="none"><g><path d="M-27 -11 Q12 -15 36 0 Q12 15 -27 11Z" fill="#773f29" stroke="#ffdf95" stroke-width="3"/><path d="M-17 -20Q-10 0 -17 20L-3 16Q5 0 -3 -16ZM6 -17Q12 0 6 17L18 14Q24 0 18 -14Z" fill="#fff2cf" stroke="#5e371b" stroke-width="2"/></g></g>')
 let worldwide=false,zoom=1,cx=600,cy=350,drag
 const distant=(a,b)=>a>=24||b>=24
 function project([lon,lat]){
@@ -567,7 +567,7 @@ end.textContent='取消远航 · '+ports[s.finalPort]
  charted.innerHTML=s.seen.map(i=>project(ocean.points[i])).map(i=>'<circle cx="'+i[0]+'" cy="'+i[1]+'" r="108" fill="url(#knownSea)"/>').join('')
  const r=oceanRoute(s.p,target)
  course.setAttribute('d','M'+r.join(' L'))
- boat.setAttribute('transform','translate('+r[0]+')')
+ boat.setAttribute('transform','translate('+r[0]+') rotate('+(r.length>1?Math.atan2(r[1][1]-r[0][1],r[1][0]-r[0][0])*180/Math.PI:0)+')')
  const order=[s.p,target,...ports.map((_,i)=>i)].filter((v,i,a)=>a.indexOf(v)===i)
  let boxes=[]
  pins.innerHTML=order.map(i=>{
@@ -647,27 +647,28 @@ let n=days()
 if(!n||n>s.f)return alert('请选择其他港口或补给')
 if(s.g<n*salary())return alert('现金不足以支付航费，可帮工、取款或减少同行船只')
 if(sailing)return;if(zoom!==1){zoom=1;draw()}sailing=true;sea.style.pointerEvents='none'
-let controls=[...document.querySelectorAll('button,select,svg')].filter(e=>!deck.contains(e)&&!story.contains(e)&&!e.disabled)
+let controls=[...document.querySelectorAll('button,select,svg')].filter(e=>!document.getElementById("voyage").contains(e)&&!deck.contains(e)&&!story.contains(e)&&!e.disabled)
 controls.forEach(e=>e.inert=true)
 let u=0,last=performance.now(),eventId=forecast(),choice={}
 sea.scrollIntoView({block:'center'})
 sea.classList.toggle('rain',weather()===3)
 sea.classList.toggle('fog',weather()===4)
+helm.begin();last=performance.now()
 function frame(t){
-u=Math.min(1,u+Math.min(100,t-last)*rate.value/(n*1400));last=t
+u=helm.step(u,t-last,n);last=t
 if(u>=.46&&eventId>=0){
- let id=eventId;eventId=-1
+ helm.release();let id=eventId;eventId=-1
  encounter(id,n,e=>{choice=e;last=performance.now();requestAnimationFrame(frame)})
  return
 }
 night=u*n%1>.65
 sea.style.filter=night?'brightness(.55) hue-rotate(18deg)':u*n%1>.48?'sepia(.44) saturate(1.45)':''
 let {x:a,y:b}=course.getPointAtLength(course.getTotalLength()*u)
-boat.setAttribute('transform','translate('+a+' '+(b-14)+') rotate('+5*Math.sin(t/240)+')')
+boat.setAttribute('transform','translate('+a+' '+b+') rotate('+helm.paint(u)+')')
 report.textContent=(night?'☾ 夜航 ':'☀ 日航 ')+Math.floor(u*100)+'%'
 if(u<1)return requestAnimationFrame(frame)
 controls.forEach(e=>e.inert=false)
-night=sailing=false;sea.style.pointerEvents='';sea.style.filter=''
+helm.end();night=sailing=false;sea.style.pointerEvents='';sea.style.filter=''
 sea.classList.remove('rain','fog');let gift=!choice.label&&Math.random()<.25
 if(gift)s.g+=120
 arrive(choice)
@@ -802,7 +803,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.3　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.4　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -826,4 +827,158 @@ fleetPanel()
 bridge.before(compass);compass.insertAdjacentHTML("beforeend",'<small>滚轮缩放 · 拖动平移 · 地形数据 Natural Earth</small>')
 destination.innerHTML=ports.map((p,i)=>'<option value="'+i+'">'+p+' · '+regions[i][0]+'</option>').join('')
 draw()
+</script>
+<style>
+#voyage{position:fixed;inset:0;z-index:500;background:#06465c;color:#fff4cc;text-align:center;font:16px/1.6 system-ui}
+#voyage[hidden]{display:none}
+#swell{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#voyage section{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:8px 14px;border:1px solid #deb87999;background:#041e2de0;border-radius:12px;box-sizing:border-box}
+#voyage button,#voyage select{margin:3px;padding:8px 13px;touch-action:none;user-select:none;font-size:16px}
+#voyage strong{color:#ffd77f;letter-spacing:2px}
+#voyage small{display:block;color:#cae7e8}
+#voyage progress{display:block;width:100%;height:6px;accent-color:#ffcf77}
+body.underway{overflow:hidden}
+.underway #bridge #chart{position:fixed;left:12px;top:12px;width:21vw;z-index:501;border:1px solid #fada92;box-shadow:0 6px 30px #001c2a80}
+@media(max-width:780px),(max-height:520px){.underway #bridge #chart{visibility:hidden}#voyage section{font-size:13px;padding:4px 7px}#voyage button,#voyage select{padding:6px;font-size:14px}#voyage small{display:none}}
+</style>
+<div id="voyage" hidden>
+<canvas id="swell"></canvas>
+<section style="top:2%"><strong id="legName"></strong><div id="bearing"></div><progress id="sailed" max="1"></progress></section>
+<section style="bottom:3%"><span id="steering"><button id="portTurn">◀ 左舵</button><button id="starTurn">右舵 ▶</button></span><button id="pilot"></button><span id="speedSlot"></span><small id="hintSea"></small></section>
+</div>
+<script>
+const helm=(()=>{
+const $=id=>document.getElementById(id), panel=$('voyage'), c=$('swell'),g=c.getContext('2d'),mode=$('modeSea')
+const {sin,cos,atan2,PI}=Math,wrap=a=>atan2(sin(a),cos(a)),deg=a=>String(Math.round(a*180/PI+450)%360).padStart(3,'0')+'°'
+let heading,goal,clock,ox,oy,len,manual,desired,storm,held=0,trail=[],tile,original,dt,travel
+function turn(v){held=v;desired=null}
+for(const [id,v] of [['portTurn',-1],['starTurn',1]]){
+ const el=$(id)
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);turn(v)}
+ el.onlostpointercapture=()=>turn(0)
+ el.oncontextmenu=e=>e.preventDefault()
+}
+function steer(e){
+ if(!manual||panel.hidden||story.open)return
+ let dir=({KeyA:-1,KeyD:1,ArrowLeft:-1,ArrowRight:1})[e.code]
+ if(dir){e.preventDefault();turn(e.type==='keyup'?0:dir)}
+}
+addEventListener('keydown',steer);addEventListener('keyup',steer);addEventListener('blur',()=>turn(0))
+c.onpointerdown=e=>{if(manual){held=0;desired=atan2(e.clientY-innerHeight*.49,e.clientX-innerWidth/2)}}
+function toggle(m){
+ manual=m;turn(0);$('steering').hidden=!m
+ $('pilot').textContent=m?'交给自动':'手动掌舵'
+ $('hintSea').textContent=m?'A / D 或 ← / → 转向，也可点海面定向 · 对准金色航标':'自动沿航线行驶 · 可随时接管'
+}
+$('pilot').onclick=()=>toggle(!manual)
+function texture(){
+ const a=document.createElement('canvas');a.width=a.height=512
+ const k=a.getContext('2d'),im=k.createImageData(512,512),h=new Float32Array(512*512)
+ for(let n=4;n<=256;n*=2){
+ let r=Float32Array.from({length:n*n},()=>Math.random()-.5)
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+ let i=x*n/512,j=y*n/512,u=i|0,v=j|0,p=(u+1)%n,q=(v+1)%n,f=i-u,b=j-v
+ f*=f*(3-2*f);b*=b*(3-2*b)
+ h[y*512+x]+=((r[v*n+u]*(1-f)+r[v*n+p]*f)*(1-b)+(r[q*n+u]*(1-f)+r[q*n+p]*f)*b)/n**.79
+ }}
+ for(let i=0;i<h.length;i++){
+ let l=(h[(i+512)%h.length]-h[i])*2700+h[i]*100
+ im.data.set([5+l*.52,94+l,121+l,255],4*i)
+ }
+ k.putImageData(im,0,0);return g.createPattern(a,'repeat')
+}
+function aim(u){
+ let p=course.getPointAtLength(len*u),q=course.getPointAtLength(Math.min(len,len*(u+.027)))
+ return atan2(q.y-p.y,q.x-p.x)
+}
+function begin(){
+ len=course.getTotalLength();heading=goal=aim(0);storm=weather()===3
+ clock=ox=oy=travel=0;trail=[];tile??=texture()
+ original=rate.nextSibling;$('speedSlot').append(rate)
+ $('legName').textContent=ports[s.p]+'   ⟶   '+ports[target]
+ toggle(mode.value==='hand')
+ panel.hidden=false;document.body.classList.add('underway')
+}
+function step(u,ms,n){
+ dt=Math.max(0,Math.min(100,ms))/1000
+ let speed=+rate.value
+ if(!speed)return u
+ clock+=dt
+ goal=aim(u)
+ let d=wrap((manual?desired??heading:goal)-heading),limit=dt*(manual?1.8:4*speed)
+ heading=wrap(heading+(manual&&held?held*limit:Math.max(-limit,Math.min(limit,d))))
+ let advance=manual?Math.max(0,cos(goal-heading)):1
+ const ds=dt*92*Math.sqrt(speed)
+ ox+=ds*cos(heading);oy+=ds*sin(heading);travel+=ds
+ if(!trail.length||travel-trail.at(-1).s>3)trail.push({x:ox,y:oy,a:heading,s:travel})
+ while(travel-trail[0].s>380)trail.shift()
+ return Math.min(1,u+dt*advance*speed/(manual?Math.max(24,n*2.6):n*1.4))
+}
+function path(d,fill,line,w=1){
+ const p=new Path2D(d);g.fillStyle=fill;g.fill(p)
+ if(line){g.strokeStyle=line;g.lineWidth=w;g.stroke(p)}
+}
+function ship(){
+ g.save();g.rotate(heading)
+ g.shadowColor='#001525';g.shadowBlur=12;g.shadowOffsetY=6
+ path('M-58 -18 Q22 -26 64 0 Q22 26 -58 18 Z','#412119','#f2c680',2)
+ g.shadowBlur=g.shadowOffsetY=0
+ path('M-54 -14 Q18 -21 57 0 Q18 21 -54 14 Z','#ae6333','#351e18',2)
+ for(let i=-12;i<=12;i+=4)path('M-53 '+i+'h'+(103-2*Math.abs(i)),'transparent','#70401f')
+ path('M-62 -16h20v32h-20Z','#673424','#f3bc60',2)
+ path('M35 0H88M-51 -14L85 0 -51 14','transparent','#dec18d',1.5)
+ path('M40 -12L80 0 40 -2Z','#ffebb6')
+ for(let [x,r] of [[-39,.66],[-10,1],[24,.81]]){
+ g.save();g.translate(x,0);g.scale(r,r);g.rotate(.07*sin(clock*2+x))
+ path('M0 -34V34','transparent','#301916',4)
+ let grad=g.createLinearGradient(0,0,26,0);grad.addColorStop(0,'#b08257');grad.addColorStop(.56,'#fff5d0');grad.addColorStop(1,'#cd9e67')
+ path('M0 -31 Q12 0 0 31 Q13 26 20 28 Q32 0 20 -28 Q13 -26 0 -31',grad,'#795332')
+ path('M9 -30Q19 0 9 30','transparent','#fff4d9',1.4)
+ path('M-4 -3L-28 0 -4 4Z','#bd3822','#ffbf62')
+ g.restore()
+ }
+ g.restore()
+}
+function paint(u){
+ const w=innerWidth,h=innerHeight,k=Math.min(1.6,devicePixelRatio,1900/w)
+ if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}
+ const scale=Math.min(1.15,w/510,h/540),t=clock
+ g.setTransform(k,0,0,k,0,0)
+ g.translate(w/2,h*.49);g.scale(scale,scale)
+ const W=w/scale,H=h/scale
+ for(let i=0;i<2;i++){
+ g.save();g.globalAlpha=i?.43:1;g.translate(-ox%512+(i?1:-1)*(t*9%512),-oy%(512*(i?.57:.83)))
+ g.scale(1,i?.57:.83);g.fillStyle=tile;g.fillRect(-W-1100,-2*H-1100,2*W+2200,4*H+2200);g.restore()
+ }
+ let sun=g.createRadialGradient(-W*.27,-H*.35,0,0,0,Math.max(W,H)*.72)
+ sun.addColorStop(0,night?'#75bbff4d':'#9efae65c');sun.addColorStop(1,'#00162edd')
+ g.fillStyle=sun;g.fillRect(-W,-H,W*2,H*2)
+ for(let i=0;i<900;i++){
+ let x=((i*137.27-ox+t*7)%W+W)%W-W/2,y=((i*73.431-oy+5*sin(i+t))%H+H)%H-H*.49
+ g.fillStyle='rgba(222,255,255,'+(.56*Math.max(0,sin(i*23+t*2))**9)+')';g.fillRect(x,y,2+i%11,1.4)
+ }
+ if(night||storm){g.fillStyle=night?'#00133099':'#11202f66';g.fillRect(-W,-H,2*W,2*H)}
+ for(let p of trail){
+ let l=travel-p.s
+ g.save();g.translate(p.x-ox,p.y-oy);g.rotate(p.a)
+ for(let j=0;j<12;j++){
+ let z=Math.sin(p.s*33+j*87),b=(j%2?1:-1)*(19+l*.24+z*(4+l*.08))
+ g.fillStyle='rgba(222,255,250,'+(.43*(1-l/380))+')'
+ g.fillRect(8-j*4,b,4+3*z,2);g.fillRect(-57-j*3,b*.47*z,5,2)
+ }
+ g.restore()
+ }
+ g.save();g.rotate(goal);g.shadowColor='#372007';g.shadowBlur=5
+ path('M105 -12L129 0 105 12 110 0Z','#ffcc59','#fff3c1',2)
+ path('M136 0H169','transparent','#ffdf88',2);g.restore()
+ ship()
+ if(storm)for(let i=0;i<240;i++){g.fillStyle='#daefff70';g.fillRect(i*173%W-W/2,(i*97+t*470)%H-H/2,1,12)}
+ let off=wrap(goal-heading)
+ $('bearing').textContent=(+rate.value===0?'已暂停':night?'夜航':'日航')+' · '+Math.floor(u*100)+'% · 船首 '+deg(heading)+' · '+(manual&&Math.abs(off)>.13?(off>0?'右转 ':'左转 ')+Math.round(Math.abs(off)*180/PI)+'°':'航标 '+deg(goal))
+ $('sailed').value=u
+ return heading*180/PI
+}
+function end(){panel.hidden=true;document.body.classList.remove('underway');original.before(rate);turn(0)}
+return {begin,step,paint,end,release:()=>turn(0)}
+})()
 </script>
