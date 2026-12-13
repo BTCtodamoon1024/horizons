@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.0</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.0.1</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -350,7 +350,9 @@ td{border-color:#ab8c59}
 button:hover{background:#805529}
 </style>
 <nav id="deck">
-<button onclick="audioOn();music=!music;this.textContent=music?'♫ 音乐开':'♫ 音乐关'">♫ 音乐关</button>
+<button class="musicBtn" onclick="toggleMusic()">♫ 开启配乐</button>
+<select id="scoreMode" aria-label="配乐模式" onchange="chooseScore()"><option value="auto">随场景变化</option><option value="0">港湾晨光</option><option value="1">乘风远航</option><option value="2">风暴将至</option><option value="3">星夜静海</option></select>
+<label>音量 <input id="volumeScore" style="width:80px;vertical-align:middle" type="range" min="0" max="100" value="55" oninput="balance()"></label>
 <button onclick="audioOn();fx=!fx;this.textContent=fx?'音效开':'音效关'">音效关</button>
 <select id="rate"><option value="1">1倍</option><option value="2">2倍</option><option value="5">5倍</option><option value="0">暂停</option></select>
 <span id="report"></span>
@@ -389,21 +391,63 @@ const exportsAt=p=>Array.from(regions[p][1],i=>goods[i]).join('、')
 const buildsAt=p=>Array.from(regions[p][2],i=>ships[i]).join('、')
 const ships=['沿岸单桅船','卡拉维尔','商用帆船','大型商船','远洋巨舰','阿拉伯三角帆船','福船','飞剪船']
 const cost=[1600,5000,12000,30000,80000,2500,19000,42000],cap=[80,120,250,500,800,95,360,285]
-let sailing=false,night=false,A,music=false,fx=false,beat=0
+let sailing=false,night=false,A,fx=false,beat=0
 function tone(f,v,len){
 let o=A.createOscillator(),g=A.createGain(),t=A.currentTime
 o.type='triangle';o.frequency.value=f
 g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,t+len)
 o.connect(g).connect(A.destination);o.start();o.stop(t+len)}
+let orchestra,loading,master,scene=-1,enabled=false
+const themes=['港湾晨光','乘风远航','风暴将至','星夜静海']
+function soundStatus(msg){
+ for(const el of document.querySelectorAll('.musicBtn'))el.textContent=msg
+}
+function balance(){
+ if(!master)return
+ master.gain.setTargetAtTime(enabled?Number(volumeScore.value)/100*(story.open?.42:1):0,A.currentTime,.09)
+}
+function conduct(){
+ if(!orchestra||!enabled)return
+ const pick=scoreMode.value==='auto'?(sailing?(weather()===3?2:night?3:1):0):Number(scoreMode.value)
+ balance()
+ if(scene===pick)return
+ scene=pick
+ orchestra.forEach((g,i)=>g.gain.setTargetAtTime(i===pick?1:0,A.currentTime,.34))
+ soundStatus('♫ '+themes[pick]+' · 关')
+}
+async function loadMusic(){
+ if(!window.horizonTracks)await new Promise((ok,fail)=>{
+  const script=document.createElement('script')
+  script.src='score.js';script.onload=ok;script.onerror=fail;document.head.append(script)
+ })
+ const clips=await Promise.all(window.horizonTracks.map(str=>A.decodeAudioData(Uint8Array.from(atob(str),c=>c.charCodeAt(0)).buffer)))
+ master=A.createGain();master.gain.value=0;master.connect(A.destination)
+ const start=A.currentTime+.1
+ orchestra=clips.map(clip=>{
+  const g=A.createGain(),src=A.createBufferSource()
+  src.buffer=clip;src.loop=true;src.loopEnd=Math.min(72,clip.duration)
+  g.gain.value=0;g.connect(master);src.connect(g);src.start(start)
+  return g
+ })
+ setInterval(conduct,140)
+}
+async function toggleMusic(){
+ audioOn();enabled=!enabled
+ if(!enabled){scene=-1;balance();soundStatus('♫ 开启配乐');return}
+ soundStatus('♫ 载入中…')
+ try{await (loading??=loadMusic());conduct()}
+ catch{loading=null;enabled=false;soundStatus('♫ 重试配乐')}
+}
+function chooseScore(){
+ if(!enabled)toggleMusic()
+ else conduct()
+}
+
 function audioOn(){
 if(A)return A.resume()
 A=new AudioContext()
 setInterval(()=>{
 let j=beat++%16
-if(music){
-let tune=night?[0,7,12,10,7,3,2,7,0,3,7,14,12,10,7,3]:sailing?[0,4,7,12,14,12,7,4,5,9,12,16,14,9,7,2]:[0,7,4,7,9,12,7,4,5,9,7,2,4,7,2,0]
-tone((night?165:220)*2**(tune[j]/12),.055,1.4)
-if(j%4==0)tone([110,82.4,87.3,98][j/4],.035,2)}
 if(fx&&sailing&&j%4==0){
 let b=A.createBuffer(1,32000,16000),a=b.getChannelData(0),v=0
 for(let i=0;i<a.length;i++)a[i]=(v=.96*v+.04*(Math.random()-.5))*Math.sin(i/10186)
@@ -625,7 +669,7 @@ button:hover,#enterCity:hover,#room button:first-of-type{background:linear-gradi
 @media(max-width:700px){#bay button{padding:3px}#city b{font-size:17px}#city{font-size:12px}#room{font-size:13px}body{font-size:12px}button{padding:4px}}
 </style>
 <dialog id="town">
-<header><h3 id="city"></h3><button id="intelPort" onclick="intel()">世界情报</button><button id="guildLink" onclick="companyView()">商会大厅</button><button id="hirelink" onclick="manage()">船长与伙伴</button><button onclick="town.close()">返回海图</button></header>
+<header><h3 id="city"></h3><button class="musicBtn" onclick="toggleMusic()">♫ 开启配乐</button><button id="intelPort" onclick="intel()">世界情报</button><button id="guildLink" onclick="companyView()">商会大厅</button><button id="hirelink" onclick="manage()">船长与伙伴</button><button onclick="town.close()">返回海图</button></header>
 <aside id="receipt"></aside><section id="bay"></section>
 <section id="room"></section>
 </dialog>
@@ -714,7 +758,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.1　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
