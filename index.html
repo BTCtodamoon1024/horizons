@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.0.6</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.0</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -514,7 +514,7 @@ function terrain(){
   return '<text x="'+a+'" y="'+b+'" style="font-size:'+(16/zoom)+'px;letter-spacing:'+(4/zoom)+'px;fill:#ffefc5;stroke:#082839;stroke-width:'+(3/zoom)+';opacity:.82">'+name+'</text>'
  }).join('')
 }
-globeArt.insertAdjacentHTML('beforeend','<defs><radialGradient id="knownSea"><stop offset=".55" stop-color="black"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient><mask id="frontier"><rect width="1200" height="700" fill="white"/><g id="charted"></g></mask></defs><rect width="1200" height="700" fill="#122739" opacity=".18" mask="url(#frontier)"/>')
+globeArt.insertAdjacentHTML('beforeend','<defs><radialGradient id="knownSea"><stop offset=".55" stop-color="black"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient><mask id="frontier"><rect width="1200" height="700" fill="white"/><g id="charted"></g></mask></defs><rect width="1200" height="700" fill="#122739" opacity=".48" mask="url(#frontier)"/>')
 function viewOcean(){
  let a=600/zoom,b=350/zoom
  cx=Math.max(a,Math.min(1200-a,cx));cy=Math.max(b,Math.min(700-b,cy))
@@ -543,6 +543,51 @@ sea.addEventListener('wheel',e=>{
  enlarge(e.deltaY<0?1.35:1/1.35)
  cx+=dx*(1/old-1/zoom);cy+=dy*(1/old-1/zoom);viewOcean()
 },{passive:false})
+// Port vignettes share a waterfront and vary in roof line, skyline and landmarks.
+function skyline(i){
+ const kind=i>=47&&i<=52?3:i>=36&&i<=46||i>=24&&i<=32||i>=54?4:[14,15,16,19,23,33,34,35].includes(i)?2:[5,7,8,9,53].includes(i)?1:0
+ const roof=['#ce5730','#55637a','#36a39c','#234c59','#d79434'][kind],wall=['#ffe1a3','#f8d19a','#fff1c6','#efaf64','#ffd791'][kind]
+ let art='<ellipse cy="3" rx="49" ry="9" fill="#092e3c" opacity=".75"/><path fill="#9e7245" d="M-48 -5L-4 -22 48 -4 17 6H-24Z"/><path fill="#f4c87d" d="M-46 -4L-20 1H19L47 -4 18 6H-20Z"/>'
+ function block(x,y,w,h,t){
+  let a='<g transform="translate('+x+' '+y+')"><path fill="'+wall+'" d="M0 0V-'+h+'h'+w+'V0Z"/><path fill="#a8673e" d="M'+w+' 0l5 -3v-'+h+'l-5 3Z"/>'
+  for(let u=2;u<w-1;u+=5)a+='<path stroke="#49372c" stroke-width="2" d="M'+u+' -3v-4"/>'
+  a+='<g transform="translate(0 -'+h+')">'
+  if(kind===2&&t)a+='<path fill="#43b4b4" d="M-1 0Q-2 -7 8 -14Q19 -7 17 0Z"/><path stroke="#ffd991" d="M8 -13v-5"/>'
+  else if(kind===3&&t)for(let q=0;q<3;q++)a+='<g transform="translate(8 '+(-q*9)+') scale('+(1-q*.17)+')"><path fill="#ce4730" d="M-7 0v-10H7V0Z"/><path fill="#254957" stroke="#f7c077" d="M-17 1Q-9 1 0 -9Q9 1 17 1L11 4H-11Z"/></g>'
+  else a+='<path fill="'+roof+'" d="M-2 1L'+w/2+' -'+(t?17:kind===1?11:6)+' L'+(w+6)+' -2L'+w+' 1Z"/><path fill="#ffd17e" d="M-2 1L'+w/2+' -'+(t?17:kind===1?11:6)+' L'+w+' 1Z" opacity=".38"/>'
+  return a+'</g></g>'
+ }
+ for(let j=0;j<5;j++)art+=block(-39+j*15,-8,12,10+(i+j*7)%10,false)
+ art+=block(-8,-7,16,21+i%6,true)
+ for(let j=0;j<5;j++)if(j!==2)art+=block(-39+j*15,-1,12,8+(i+j*5)%7,false)
+ art+='<path fill="#402c24" d="M-4 0V-8Q0 -14 4 -8V0Z"/><path stroke="#fbc87e" stroke-width="3" d="M-20 3l-8 7M14 3l8 7"/><path stroke="#ffeec7" d="M-36 -18V-41"/><path fill="#ff5732" d="M-36 -41l13 4 -13 4Z"/>'
+ if(kind===4)art+='<path stroke="#622f18" stroke-width="3" d="M32 -3Q39 -21 35 -31"/><path fill="#5caa47" d="M35 -31Q20 -38 21 -23L35 -30Q23 -27 31 -18L36 -30Q50 -19 49 -26L38 -32Q50 -38 39 -40Z"/>'
+ return '<g stroke="#38291f" stroke-width="1" stroke-linejoin="round">'+art+'</g>'
+}
+function cityMark(i,a,b,focus,col,tiny){
+ const size=tiny?.17:focus?.56:worldwide&&zoom<2?.26:.44
+ return '<g transform="translate('+a+' '+b+') scale('+1/zoom+')" onclick="plan('+i+',true)" style="cursor:pointer"><title>'+ports[i]+' · 可进港 · '+exportsAt(i)+'</title><ellipse rx="'+size*50+'" ry="'+size*13+'" fill="'+col+'" stroke="#ffe9ae" stroke-width="1.6"/><g transform="scale('+size+')">'+skyline(i)+'</g>'
+}
+function journal(){return s.atlasLog??={cells:{},sites:{},finds:{},fame:0}}
+const wonders=[
+ [-9.5,38.78,'罗卡角'],[-9.05,37,'圣维森特角'],[-5.6,35.99,'直布罗陀海峡'],[-4.8,46.1,'比斯开湾'],[-1.5,50.3,'英吉利海峡'],[9.2,41.3,'博尼法乔海峡'],[15.6,38.2,'墨西拿海峡'],[18.48,-34.36,'好望角'],[43.4,12.6,'曼德海峡'],[56.4,26.5,'霍尔木兹海峡'],[100.1,4.8,'马六甲海峡'],[105.8,-5.9,'巽他海峡'],[110.2,20.15,'琼州海峡'],[119.4,23.6,'澎湖列岛'],[129.3,34.3,'对马海峡'],[-81.9,24.5,'佛罗里达海峡'],[-43.15,-22.96,'瓜纳巴拉湾'],[-70.9,-53.6,'麦哲伦海峡'],
+ [-9.57,39.42,'贝伦加斯隐港',1],[-16.35,33.02,'圣港岛渔市',1],[115.75,-8.52,'蓝梦岛香料埠',1],[112.8,21.61,'海陵岛渔埠',1],[-61.12,13.96,'月桂隐湾',1]]
+function findMarkers(){
+ return Object.entries(journal().sites).map(([i,name])=>{
+ const [x,y,,h]=wonders[i],[a,b]=project([x,y])
+ if(!worldwide&&(a<0||a>1200||b<0||b>700))return ''
+ return '<g transform="translate('+a+' '+b+') scale('+1/zoom+')"><title>'+name+'</title>'+(h?'<g transform="scale(.34)">'+skyline(4)+'</g>':'<path fill="#fff199" stroke="#763e13" d="M0 -7L5 0L0 7L-5 0Z"/>')+(zoom>3?'<text y="-23">'+name+'</text>':'')+'</g>'
+ }).join('')
+}
+function surveyFog(){
+ let marks=''
+ for(const k of Object.keys(journal().cells)){
+  let [x,y]=k.split(',').map(Number),[a,b]=project([x+.5,y+.5])
+  if(a>=-80&&b>=-80&&a<=1280&&b<=780)marks+='<circle cx="'+a+'" cy="'+b+'" r="'+(worldwide?17:54)+'" fill="black"/>'
+ }
+ return marks
+}
+
 function oceanChart(){
  if(distant(s.p,target)&&!worldwide){worldwide=true;zoom=1}
  terrain()
@@ -563,22 +608,29 @@ end.textContent='取消远航 · '+ports[s.finalPort]
  }
  boat.firstElementChild.setAttribute('transform','scale('+((worldwide?.67:.84)/zoom)+')')
 
- charted.innerHTML=s.seen.map(i=>project(ocean.points[i])).map(i=>'<circle cx="'+i[0]+'" cy="'+i[1]+'" r="108" fill="url(#knownSea)"/>').join('')
+ charted.innerHTML=surveyFog()+s.seen.map(i=>project(ocean.points[i])).map(i=>'<circle cx="'+i[0]+'" cy="'+i[1]+'" r="'+(worldwide?23:72)+'" fill="url(#knownSea)"/>').join('')
  const r=oceanRoute(s.p,target)
  course.setAttribute('d','M'+r.join(' L'))
- boat.setAttribute('transform','translate('+r[0]+') rotate('+(r.length>1?Math.atan2(r[1][1]-r[0][1],r[1][0]-r[0][0])*180/Math.PI:0)+')')
+ boat.setAttribute('transform','translate('+(r[0][0]-51/zoom)+' '+(r[0][1]+3/zoom)+') rotate('+(r.length>1?Math.atan2(r[1][1]-r[0][1],r[1][0]-r[0][0])*180/Math.PI:0)+')')
  const order=[s.p,target,...ports.map((_,i)=>i)].filter((v,i,a)=>a.indexOf(v)===i)
- let boxes=[]
- pins.innerHTML=order.map(i=>{
+ let boxes=order.filter(i=>worldwide||i<24).map(i=>{
+  const [x,y]=project(ocean.points[i])
+  return [x*zoom,y*zoom-9,worldwide&&zoom<2?20:44,15]
+ })
+ boxes.push([r[0][0]*zoom-51,r[0][1]*zoom+3,54,24])
+ pins.innerHTML=findMarkers()+order.map(i=>{
  if(!worldwide&&i>=24)return ''
  let [a,b]=project(ocean.points[i]),focus=i===target||i===s.p,col=i===s.p?'#7affc4':i===target?'#ff8549':s.seen.includes(i)?'#ffc76b':'#0d3341'
- if(worldwide&&zoom<2&&!focus&&!s.seen.includes(i)&&![5,16,24,29,34,38,42,48,52,53,54,61].includes(i))return '<g onclick="plan('+i+',true)"><title>'+ports[i]+'</title><circle cx="'+a+'" cy="'+b+'" r="3.5" fill="#082531" stroke="#ffdf9c" stroke-width="1.5"/></g>'
+ if(worldwide&&zoom<2&&!focus&&!s.seen.includes(i)&&![5,16,24,29,34,38,42,48,52,53,54,61].includes(i))return cityMark(i,a,b,focus,col,true)+'</g>'
  let w=ports[i].length*17+8,box
- for(let y of [-15,26,-38,49]){
- let x=Math.min(1200*zoom-w/2,Math.max(w/2,a*zoom))
- if(!boxes.some(([u,v,l])=>Math.abs(u-x)<(l+w)/2&&Math.abs(v-b*zoom-y)<21)){box=[x,b*zoom+y,w];boxes.push(box);break}
+ for(const [dx,dy] of [[0,27],[w/2+26,-2],[-w/2-26,-2],[0,-38],[w/2+26,19],[-w/2-26,19],[0,50]]){
+ const x=a*zoom+dx,y=b*zoom+dy
+ if(x<w/2||x>1200*zoom-w/2||y<16||y>700*zoom-4)continue
+ if(!boxes.some(([u,v,l,h])=>Math.abs(u-x)<(l+w)/2&&Math.abs(v-y+6)<h+9)){
+ box=[x,y,w];boxes.push([x,y-6,w,11]);break
  }
- return '<g transform="translate('+a+' '+b+') scale('+1/zoom+')" onclick="plan('+i+',true)"><title>'+ports[i]+' · '+exportsAt(i)+'</title><circle r="'+(focus?8:5)+'" fill="'+col+'" stroke="#fff2bb" stroke-width="2"/>'+(box?'<text x="'+(box[0]-a*zoom)+'" y="'+(box[1]-b*zoom)+'">'+ports[i]+'</text>':'')+'</g>'
+ }
+ return cityMark(i,a,b,focus,col,false)+(box?'<text x="'+(box[0]-a*zoom)+'" y="'+(box[1]-b*zoom)+'">'+ports[i]+'</text>':'')+'</g>'
  }).reverse().join('')
  return true
 }
@@ -613,7 +665,7 @@ let m=Math.max(...a)
 note.textContent=m>0?'酒馆消息 · '+goods[a.indexOf(m)]+' 预计每吨赚 '+m+' 金':'此航线暂无明显商机'}
 draw=(t)=>{
 init();globe();oldDraw(t)
-info.textContent=info.textContent.replace('/19','/62').replace('晨曦号',()=>s.navy[0].name)+' · 声望 '+(s.done||0)*10
+info.textContent=info.textContent.replace('/19','/62').replace('晨曦号',()=>s.navy[0].name)+' · 声望 '+((s.done||0)*10+journal().fame)
 trip.textContent='目的港 '+ports[target]+' · '+days()+'天 · 航费 '+salary()*days()+' 金 · 供应 '+exportsAt(target); document.querySelector('[onclick*=补给]').textContent='补满 '+(30-s.f)*ration()+' 金'
 report.textContent=['晴朗','逆风','顺风','雷雨','薄雾'][weather()]+' · 目标 探索62港并购入远洋巨舰'
 if(s.navy.some(v=>v.t===4)&&s.seen.length==62)report.textContent='★ 达成海洋霸主'
@@ -814,7 +866,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.0.6　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.0　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -833,7 +885,7 @@ fleetPanel()
 #chart{touch-action:none;aspect-ratio:12/7}
 #compass button{margin:0}
 </style>
-<nav id="compass"><button id="mapMode" onclick="worldwide=!worldwide;zoom=1;draw()">世界 / 近海</button><button onclick="zoom=worldwide?8:3;[cx,cy]=project(ocean.points[target]);draw()">聚焦目的港</button><button onclick="enlarge(1.5)">放大</button><button onclick="enlarge(0.666666)">缩小</button><button onclick="zoom=1;draw()">复位</button><select id="destination" onchange="plan(+this.value)" aria-label="目的港"></select><span id="routeInfo"></span><button id="endPlan" hidden onclick="delete s.finalPort;draw()">取消远航</button><button id="hop" hidden></button></nav>
+<nav id="compass"><button id="discoveries">探险图鉴</button><button id="mapMode" onclick="worldwide=!worldwide;zoom=1;draw()">世界 / 近海</button><button onclick="zoom=worldwide?8:3;[cx,cy]=project(ocean.points[target]);draw()">聚焦目的港</button><button onclick="enlarge(1.5)">放大</button><button onclick="enlarge(0.666666)">缩小</button><button onclick="zoom=1;draw()">复位</button><select id="destination" onchange="plan(+this.value)" aria-label="目的港"></select><span id="routeInfo"></span><button id="endPlan" hidden onclick="delete s.finalPort;draw()">取消远航</button><button id="hop" hidden></button></nav>
 <script>
 bridge.before(compass);compass.insertAdjacentHTML("beforeend",'<small>滚轮缩放 · 拖动平移 · 地形数据 Natural Earth</small>')
 destination.innerHTML=ports.map((p,i)=>'<option value="'+i+'">'+p+' · '+regions[i][0]+'</option>').join('')
@@ -853,10 +905,24 @@ body.underway{overflow:hidden}
 @media(max-width:780px),(max-height:520px){.underway #bridge #chart{visibility:hidden}#voyage section{font-size:13px;padding:4px 7px}#voyage button,#voyage select{padding:6px;font-size:14px}#voyage small{display:none}}
 @media(max-width:780px) and (min-height:620px){.underway #bridge #chart{visibility:visible;width:34vw;top:14%;left:3vw}}
 </style>
+<style>
+#fieldTrip,#bookSea{padding:0;width:min(590px,94vw);background:#102f38;color:#f9e6bf;border:1px solid #d7a963;border-radius:10px}
+#fieldTrip article{position:relative;display:block}
+#fieldTrip canvas{width:100%;display:block}
+#fieldTrip header{position:absolute;inset:auto 0 0;padding:28px 20px 8px;background:linear-gradient(transparent,#041e29);text-shadow:0 2px 5px black;display:block}
+#fieldTrip h2{margin:4px 0}
+#fieldTrip main,#fieldTrip footer,#bookSea{padding:16px;line-height:1.7}
+#bookText{white-space:pre-line}
+#fieldTrip::backdrop,#bookSea::backdrop{background:#001320bd}
+#weatherSea{font-size:13px;color:#9fe6d7}
+#voyage #exploreLand,#voyage #outpost{background:#995125}
+#voyage button[hidden]{display:none}
+@media(max-width:780px){#voyage #weatherSea{font-size:11px}}
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.0</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <canvas id="swell"></canvas>
-<section style="top:2%"><strong id="legName"></strong><div id="bearing"></div><progress id="sailed" max="1"></progress></section>
-<section style="bottom:3%"><span id="steering"><button id="portTurn">◀ 左舵</button><button id="starTurn">右舵 ▶</button></span><button id="passPort" hidden>驶离港区</button><button id="moor" hidden>抛锚</button><button id="reverseSea">掉头返航</button><button id="pilot"></button><span id="speedSlot"></span><small id="hintSea"></small></section>
+<section style="top:2%"><strong id="legName"></strong><div id="bearing"></div><div id="weatherSea"></div><progress id="sailed" max="1"></progress></section>
+<section style="bottom:3%"><button id="salvage" hidden>打捞</button><button id="exploreLand" hidden>探险</button><button id="outpost" hidden>隐港</button><span id="steering"><button id="portTurn">◀ 左舵</button><button id="starTurn">右舵 ▶</button></span><button id="passPort" hidden>驶离港区</button><button id="moor" hidden>抛锚</button><button id="reverseSea">掉头返航</button><button id="pilot"></button><span id="speedSlot"></span><small id="hintSea"></small></section>
 </div>
 <script>
 const helm=(()=>{
@@ -882,11 +948,113 @@ function dry(x,y){
 let waiting=-1,X,Y,track,moored,blocked,near,coastal,port,unit,daysUsed,landingLog,shoreView,oldMap
 const distTo=i=>Math.hypot(dx(harbors[i][0],X),harbors[i][1]-Y)
 const coords=()=>Math.abs(Y/60-90).toFixed(2)+(Y<=5400?'°N':'°S')+'  '+Math.abs(cycle(X)/60-180).toFixed(2)+(cycle(X)>=10800?'°E':'°W')
+const sprites=harbors.map((_,i)=>{
+ let im=new Image()
+ im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="-50 -60 100 75">'+skyline(i)+'</svg>')
+ return im
+})
+const inland=harbors.map(([x,y])=>{
+ let best=-1,pt=[34,0]
+ for(let j=0;j<24;j++){
+  let a=j*PI/12,score=0
+  for(let r=4;r<=36;r+=4)for(let b of [-.42,0,.42])if(dry(x+r*cos(a+b),y+r*sin(a+b)))score+=40-r
+  if(score>best){best=score;pt=[cos(a)*37,sin(a)*37]}
+ }
+ return pt
+})
+function drawPort(i,a,b){
+ let [u,v]=inland[i],px=a+u,py=b+v
+ g.save();g.strokeStyle='#4b3023';g.lineWidth=7;g.beginPath();g.moveTo(a+u*.55,b+v*.55);g.lineTo(px,py);g.stroke()
+ g.lineWidth=4;g.strokeStyle='#e9b765';g.stroke()
+ if(sprites[i].naturalWidth)g.drawImage(sprites[i],px-43,py-46,86,64.5)
+ g.lineWidth=4;g.strokeStyle='#032331';g.fillStyle=near===i?'#81ffcd':'#ffecb0'
+ let ty=py-51
+ g.strokeText(ports[i],px,ty);g.fillText(ports[i],px,ty)
+ g.restore()
+}
+let rudder=0,windDir=0,flowDir=0,velocity=0,shoal=false,reefTime=0,secret=-1,toastUntil=0,toast='',logCell='',onLand=false
+const field=$('fieldTrip')
+function notifySea(msg){toastUntil=clock+5;toast=msg}
+function survey(){
+ const lon=cycle(X)/60-180,lat=90-Y/60,book=journal(),id=Math.floor(lon)+','+Math.floor(lat)
+ if(logCell!==id){
+  logCell=id
+  if(!book.cells[id]){
+   book.cells[id]=1
+   const [a,b]=project([lon,lat]);charted.insertAdjacentHTML('beforeend','<circle cx="'+a+'" cy="'+b+'" r="17" fill="black"/>')
+  }
+ }
+ secret=-1
+ wonders.forEach(([x,y,name,h],i)=>{
+  let dist=Math.hypot(lon-x,lat-y)
+  if(dist<(h?.58:.48)&&!book.sites[i]&&daysUsed>.02){
+   book.sites[i]=name;book.fame+=3;s.g+=90
+   const msg='发现'+name+' · 90 金 · 声望 +3';record(msg);notifySea(msg)
+  }
+  if(h&&dist<.58)secret=i
+ })
+ $('outpost').hidden=!manual||secret<0
+ if(secret>=0)$('outpost').textContent='停靠 · '+wonders[secret][2]
+}
+function fieldView(title,subtitle,body){
+ field.innerHTML='<article><canvas width="800" height="235"></canvas><header><small>'+subtitle+'</small><h2>'+title+'</h2></header></article><main>'+body+'</main><footer><button id="backSea">返回甲板</button></footer>'
+ const k=field.querySelector('canvas').getContext('2d')
+ k.fillStyle='#41676a';k.fillRect(0,0,800,235)
+ if(ground.naturalWidth)k.drawImage(ground,cycle(X)/2-180,Y/2-53,360,106,0,0,800,235)
+ k.strokeStyle='#fff3ab';k.lineWidth=3;k.beginPath();k.arc(400,117,10,0,2*PI);k.stroke()
+ $('backSea').onclick=()=>field.close()
+ if(!field.open)field.showModal()
+}
+function expedition(){
+ const x=cycle(X)/60-180,y=90-Y/60
+ const zone=y>52?['北境海岸','冰蚀谷','琥珀原石','沉没的长船']:x>104&&y>=20?['东亚丘陵','竹林石径','青瓷残片','山寺碑拓']:x>92&&y<20?['季风群岛','火山坡地','野生豆蔻','香料商的印章']:x>=-18&&x<65&&y>=15&&y<33?['干旱海岸','沙丘古道','盐晶标本','商队铜铃']:x< -34&&y<13?['南美林海','河谷密林','彩羽标本','雕纹陶罐']:Math.abs(y)<22?['热带海岸','红树林','乌木种子','河口石雕']:['温带海岬','海崖小径','海鸟图谱','旧灯塔手稿']
+ const id=Math.floor(x*2)+','+Math.floor(y*2),book=journal()
+ const explored=book.finds[id]
+ fieldView(zone[0],coords()+'　/　海岸调查',explored?'此处已经调查过，收藏了「'+explored+'」。':'<p>穿过潮间带，前方分出两条路。每片海岸可以调查一次。</p><button id="walk">沿滩采集　疲劳 +3 · 60 金</button><button id="climb" '+(watchState().fatigue>85?'disabled':'')+'>深入'+zone[1]+'　疲劳 +14 · 150 金</button><p>疲劳超过 85 时无法深入。</p>')
+ if(explored)return
+ for(let j=0;j<2;j++)$(j?'climb':'walk').onclick=()=>{
+  const prize=zone[2+j],w=watchState()
+  book.finds[id]=prize;w.fatigue=Math.min(100,w.fatigue+(j?14:3))
+  book.fame+=j?4:1;s.g+=j?150:60
+  record(zone[0]+' · '+coords()+' · '+prize)
+  fieldView(prize,'调查完成　/　'+zone[0],'<p>已收入探险图鉴。获得 '+(j?150:60)+' 金，声望 +'+(j?4:1)+'。</p>本次记录将在回港后保存。')
+ }
+}
+$('exploreLand').onclick=expedition
+$('outpost').onclick=()=>{
+ if(secret<0)return
+ moored=true;turn(0);scan()
+ const title=wonders[secret][2]
+ fieldView(title,'隐秘商港　/　'+coords(),'<p>栈桥上有人招手，愿意交换淡水和补给。</p><button id="freshWater" '+(s.f>=30||s.g<50+Math.ceil(daysUsed)*salary()?'disabled':'')+'>50 金换 5 天补给 · 上限 30 天</button>')
+ $('freshWater').onclick=()=>{s.g-=50;s.f=Math.min(30,s.f+5);fieldView(title,'补给装船','现有 '+s.f+' 天补给。')}
+}
+$('discoveries').onclick=()=>{
+ const book=journal()
+ $('bookText').textContent='测绘 '+Object.keys(book.cells).length+' 格 · 探险声望 '+book.fame+'\n\n地理发现 '+Object.keys(book.sites).length+' / '+wonders.length+'\n'+(Object.values(book.sites).join('、')||'从里斯本向西北寻找罗卡角。')+'\n\n海岸收藏\n'+(Object.values(book.finds).join('、')||'自由航行靠岸登陆后选择「探险」。')
+ $('bookSea').showModal()
+}
+function sailingForce(){
+ const hull=s.navy[0].t
+ windDir=.7+sin(s.d*.27+Y/960)*2+sin(clock*.16)*.25
+ flowDir=PI*.5+sin(X*.001+Y*.002)*2.2
+ const steer=[2.7,2.3,2,1.7,1.35,2.45,1.9,2.2][hull]||2
+ const delta=wrap((desired??heading)-heading)
+ const targetTurn=held?held*steer:Math.max(-steer,Math.min(steer,delta*5))
+ rudder+=(targetTurn-rudder)*(1-Math.exp(-dt*steer*4))
+ heading=wrap(heading+rudder*dt)
+ shoal=false
+ for(let j=-1;j<=1;j++)for(let r=2;r<=11;r+=3)if(dry(X+cos(heading+j*.32)*r,Y+sin(heading+j*.32)*r))shoal=true
+ const sail=(.72+.28*fleetSpeed()/60)*shipSpeed()*(1+.26*cos(heading-windDir))*(shoal?.52:1)
+ velocity+=(sail-velocity)*(1-Math.exp(-dt*4))
+ return [velocity*cos(heading)+.075*cos(flowDir),velocity*sin(heading)+.075*sin(flowDir)]
+}
+
 function scan(){
  near=-1
  for(let i=0;i<ports.length;i++)if(distTo(i)<13&&(near<0||distTo(i)<distTo(near)))near=i
  coastal=blocked
  for(let y=-7;y<=7&&!coastal;y++)for(let x=-7;x<=7;x++)if(x*x+y*y<=49&&Y+y>=0&&Y+y<10800&&dry(X+x,Y+y)){coastal=true;break}
+ $('exploreLand').hidden=!(manual&&moored&&coastal&&near<0)
  const b=$('moor')
  $('passPort').hidden=!(manual&&near>=0&&moored)
  b.hidden=!manual
@@ -913,15 +1081,19 @@ function freeMove(speed,n,u){
  const route=harbors[back?s.p:target]
  goal=atan2(route[1]-Y,dx(route[0],X))
  if(manual){
-  let diff=wrap((desired??heading)-heading),limit=dt*2.2
-  heading=wrap(heading+(held?held*limit:Math.max(-limit,Math.min(limit,diff))))
+  let [vx,vy]=sailingForce()
   if(!moored){
-   const stride=dt*speed*32,steps=Math.ceil(stride/.28)
+   const stride=dt*speed*32,steps=Math.ceil(stride*Math.hypot(vx,vy)/.23)
    blocked=false
    for(let i=0;i<steps;i++){
-    let x=X+stride/steps*cos(heading),y=Y+stride/steps*sin(heading)
-    if(dry(x,y)){blocked=true;break}
-    X=x;Y=y;length+=stride/steps
+    let x=X+stride/steps*vx,y=Y+stride/steps*vy
+    if(dry(x,y)){
+     if(clock>reefTime&&speed>=2&&near<0&&velocity>.67){
+      const ship=s.navy[0];ship.hp=Math.max(1,ship.hp-2);reefTime=clock+12;notifySea('搁浅 · 旗舰耐久 −2 · 降速转舵')
+     }
+     blocked=true;break
+    }
+    length+=Math.hypot(x-X,y-Y);X=x;Y=y
    }
    if(length>0)track.push([X,Y])
   }
@@ -947,7 +1119,7 @@ function freeMove(speed,n,u){
 }
 function location(u){
  if(!manual&&track.length<=1)place(u)
- cx=cycle(X)/18;cy=Y*700/10800;viewOcean()
+ survey();cx=cycle(X)/18;cy=Y*700/10800;viewOcean()
  return {x:cx,y:cy}
 }
 const shore=document.createElement('canvas'),ctx=shore.getContext('2d'),ground=new Image()
@@ -979,7 +1151,14 @@ function landscape(W,H){
   if(Math.abs(a)>W/2||Math.abs(b)>H/2)continue
   g.strokeStyle='#062634';g.fillStyle=i===target?'#ffe189':'#fff5d0'
   g.beginPath();g.arc(a,b,13*K,0,2*PI);g.stroke();g.strokeStyle=g.fillStyle;g.lineWidth=2;g.stroke()
-  g.strokeStyle='#072137';g.lineWidth=4;g.strokeText('⚓ '+ports[i],a,b-34);g.fillText('⚓ '+ports[i],a,b-34)
+  drawPort(i,a,b)
+ }
+ for(let [id,name] of Object.entries(journal().sites)){
+  const [lon,lat,,market]=wonders[id],a=dx((lon+180)*60,X)*K,b=((90-lat)*60-Y)*K
+  if(Math.abs(a)>W/2||Math.abs(b)>H/2)continue
+  if(market)g.drawImage(sprites[4],a-32,b-40,64,48)
+  if(!market&&Math.hypot(a,b)<125)continue
+  g.strokeStyle='#062634';g.lineWidth=3;g.fillStyle='#fcda88';g.strokeText('✧ '+name,a,b+24);g.fillText('✧ '+name,a,b+24)
  }
  g.restore()
 }
@@ -992,7 +1171,7 @@ for(const [id,v] of [['portTurn',-1],['starTurn',1]]){
  el.oncontextmenu=e=>e.preventDefault()
 }
 function steer(e){
- if(!manual||panel.hidden||story.open)return
+ if(!manual||panel.hidden||story.open||field.open)return
  let dir=({KeyA:-1,KeyD:1,ArrowLeft:-1,ArrowRight:1})[e.code]
  if(dir){e.preventDefault();turn(e.type==='keyup'?0:dir)}
 }
@@ -1007,7 +1186,7 @@ $('reverseSea').onclick=()=>{
  direction(!back);toggle(false)
 }
 function toggle(m){
- manual=m;turn(0);moored=blocked=false
+ rudder=0;manual=m;turn(0);$('exploreLand').hidden=$('passPort').hidden=true;moored=blocked=false
  $('steering').hidden=!m
  $('moor').hidden=!m
  if(m){
@@ -1042,7 +1221,7 @@ function begin(){
  oldMap=worldwide;worldwide=true;zoom=10;chartDraw()
  ground.src='planet.jpg'
  len=course.getTotalLength();heading=goal=aim(0);storm=weather()===3
- clock=ox=oy=travel=daysUsed=0;trail=[];tile??=texture()
+ clock=ox=oy=travel=daysUsed=toastUntil=rudder=reefTime=0;velocity=1;logCell='';trail=[];tile??=texture()
  original=rate.nextSibling;$('speedSlot').append(rate)
  direction(false);returned=false;miles=0;axis=heading
  track=[];landingLog=[];port=-1;waiting=s.p;place(0);unit=Math.max(60,60*fleetSpeed()*shipSpeed()/12)
@@ -1053,7 +1232,7 @@ function begin(){
 function step(u,ms,n){
  dt=Math.max(0,Math.min(100,ms))/1000
  let speed=+rate.value
- if(!speed||port>=0)return u
+ if(!speed||port>=0||field.open)return u
  clock+=dt
  let ds=0
  if(manual||track.length>1){
@@ -1075,27 +1254,131 @@ function path(d,fill,line,w=1){
  const p=new Path2D(d);g.fillStyle=fill;g.fill(p)
  if(line){g.strokeStyle=line;g.lineWidth=w;g.stroke(p)}
 }
-function ship(){
- g.save();g.rotate(heading)
- g.shadowColor='#001525';g.shadowBlur=12;g.shadowOffsetY=6
- path('M-58 -18 Q22 -26 64 0 Q22 26 -58 18 Z','#412119','#f2c680',2)
- g.shadowBlur=g.shadowOffsetY=0
- path('M-54 -14 Q18 -21 57 0 Q18 21 -54 14 Z','#ae6333','#351e18',2)
- for(let i=-12;i<=12;i+=4)path('M-53 '+i+'h'+(103-2*Math.abs(i)),'transparent','#70401f')
- path('M-62 -16h20v32h-20Z','#673424','#f3bc60',2)
- path('M35 0H88M-51 -14L85 0 -51 14','transparent','#dec18d',1.5)
- path('M40 -12L80 0 40 -2Z','#ffebb6')
- for(let [x,r] of [[-39,.66],[-10,1],[24,.81]]){
- g.save();g.translate(x,0);g.scale(r,r);g.rotate(.07*sin(clock*2+x))
- path('M0 -34V34','transparent','#301916',4)
- let grad=g.createLinearGradient(0,0,26,0);grad.addColorStop(0,'#b08257');grad.addColorStop(.56,'#fff5d0');grad.addColorStop(1,'#cd9e67')
- path('M0 -31 Q12 0 0 31 Q13 26 20 28 Q32 0 20 -28 Q13 -26 0 -31',grad,'#795332')
- path('M9 -30Q19 0 9 30','transparent','#fff4d9',1.4)
- path('M-4 -3L-28 0 -4 4Z','#bd3822','#ffbf62')
- g.restore()
+let salvage=null
+function objectsAtSea(W,H){
+ salvage=null
+ const book=journal()
+ book.rescued??={}
+ const ix=Math.floor(cycle(X)/180),iy=Math.floor(Y/180)
+ for(let i=ix-4;i<=ix+4;i++)for(let j=iy-3;j<=iy+3;j++){
+  const cell=(i+120)%120,key=cell+':'+j,seed=(cell*1031+j*7117)>>>0
+  const x=cell*180+30+seed%111,y=j*180+30+(seed*31)%113
+  const a=dx(x,X)*K,b=(y-Y)*K
+  if(Math.abs(a)>W/2+12||Math.abs(b)>H/2+12||dry(x,y))continue
+  g.save();g.translate(a,b)
+  if(seed%7===0){
+   for(let m=0;m<3;m++){
+    g.translate(7,3)
+    path('M-13 3L-5 -8 3 -5 8 3Z','#504e44','#e7e0b7')
+    path('M-17 5Q-8 9 11 4','transparent','#fff',1.4)
+   }
+   if(Math.hypot(a+10,b+4)<24&&clock>reefTime&&!moored&&+rate.value>0){
+    reefTime=clock+16;velocity=.25;s.navy[0].hp=Math.max(1,s.navy[0].hp-3);notifySea('擦过礁群 · 旗舰耐久 −3')
+   }
+  }else if(!book.rescued[key]&&seed%3!==0){
+   const distress=seed%4===0
+   g.rotate(.14*sin(clock*2+seed))
+   if(distress){
+    path('M-25 -4L17 2L25 -2L17 9L-19 6Z','#5b3320','#f2b667')
+    path('M0 0L-7 -28','transparent','#321f17',2)
+    path('M-7 -28L11 -23L-4 -17Z','#ff542e','#fff')
+   }else{
+    path('M-9 -7H9V7H-9Z','#945226','#ffe6a1',2)
+    path('M-8 -6L8 6M-8 6L8 -6','transparent','#ffdc84',2)
+   }
+   if(Math.hypot(a,b)<65)salvage={key,distress}
+  }
+  g.restore()
+ }
+}
+$('salvage').onclick=()=>{
+ if(!salvage||!manual)return
+ const {key,distress}=salvage,book=journal()
+ if(book.rescued[key])return
+ book.rescued[key]=1
+ if(distress){watchState().saved++;book.fame+=5}else s.g+=75
+ const msg=distress?'营救遇难船员 · 声望 +5':'打捞漂流箱 · 75 金'
+ record(msg);notifySea(msg);salvage=null
+}
+
+function life(W,H,t){
+ g.save()
+ const set=(a,b)=>{g.setTransform(base);g.translate(a,b)}
+ const base=g.getTransform()
+ function water(a,b){return !manual||!dry(X+a/K,Y+b/K)}
+ for(let j=0;j<4;j++){
+  let a=W*.24+j*23+cos(t*.23)*54,b=H*-.24+sin(t*.4+j)*12
+  set(a,b);g.lineWidth=2;g.strokeStyle='#edf7e8';g.beginPath()
+  g.moveTo(-10,4*sin(t*6+j));g.quadraticCurveTo(-3,-4,0,3);g.quadraticCurveTo(4,-4,10,4*sin(t*6+j));g.stroke()
+ }
+ for(let j=0;j<3;j++){
+  const a=-(W*.38)+cos(t*.31+j*.3)*66,b=H*.18+23*j+sin(t*.7+j)*8
+  if(!water(a,b))continue
+  set(a,b);g.rotate(-.42);g.globalAlpha=.55+.35*sin(t*3+j)
+  if(Math.abs(Y-5400)>2300&&j===0)g.scale(2.3,2.3)
+  path('M-18 1Q-7 -5 -5 -4L-8 -10Q-1 -9 1 -5Q12 -5 17 1Q8 6 -15 3L-23 8L-20 0L-23 -6Z','#073147','#70bfd1')
+  path('M-23 5Q0 12 15 3','transparent','#dbffff',1)
+ }
+ g.globalAlpha=1
+ for(let j=0;j<2;j++){
+  const a=((t*(j?15:9)+W*.33+j*W*.5)%W)-W/2,b=(j?-.23:.245)*H+sin(t*.35)*13
+  if(!water(a,b)||Math.hypot(a,b)<125)continue
+  set(a,b);g.rotate(j?.15:-.15)
+  path('M-28 -6L12 -6L27 0L12 6H-28Z','#6b321d','#edba66')
+  path('M-17 -14Q-11 0 -17 14L-5 12Q0 0 -5 -12ZM1 -10Q5 0 1 10L10 8L10 -8Z','#fff0be','#806446')
+  path('M-12 0L-38 -5L-34 2Z',j?'#af3224':'#306993')
+  path('M10 5L-48 12M10 -5L-48 -12','transparent','#bcf6ff',1)
+ }
+ g.setTransform(base)
+ const dusk=Math.max(0,1-Math.abs((daysUsed%1)-.59)*9)
+ let light=g.createRadialGradient(W*.23,-H*.32,0,W*.23,-H*.32,W*.58)
+ light.addColorStop(0,night?'#bbeaff77':'rgba(255,167,72,'+dusk*.79+')');light.addColorStop(1,'#fff0')
+ g.fillStyle=light;g.fillRect(-W,-H,W*2,H*2)
+ for(let j=0;j<3;j++){
+  const a=(t*14+W*j/3)%W-W/2,b=H*(j*.24-.32)
+  let cloud=g.createRadialGradient(a,b,1,a,b,120)
+  cloud.addColorStop(0,'#00162c35');cloud.addColorStop(1,'#00162c00');g.fillStyle=cloud;g.fillRect(a-120,b-120,240,240)
  }
  g.restore()
 }
+function flagship(){
+ g.save()
+ const size=[1,1.04,1.13,1.2,1.32,.94,1.16,1.02][s.navy[0].t]||1
+ g.scale(size,size*.81)
+ const base=g.getTransform(),angle=heading+sin(clock*1.7)*.018
+ g.rotate(angle)
+ g.lineJoin='round'
+ g.shadowColor='#021322';g.shadowBlur=9
+ path('M-64 -20Q25 -32 73 0Q25 32 -64 20Z','#351f19','#cc8748',3)
+ g.shadowBlur=0
+ path('M-59 -16Q23 -26 67 0Q23 26 -59 16Z','#bc773b','#ffe29a',2)
+ for(let y=-14;y<=14;y+=3)path('M-58 '+y+'h'+(118-Math.abs(y)*2.5),'transparent','#744322',.8)
+ path('M-64 -19h22v38h-22Z','#7b4125','#ffc66f',2)
+ path('M39 0H93M-59 -16L90 0L-59 16','transparent','#f5e2b4',1.4)
+ for(let j=-52;j<42;j+=9)for(let v of [-1,1]){g.fillStyle='#f6c97e';g.fillRect(j,v*19,3,3)}
+ const spars=[[-42,32],[-7,51],[31,39]].sort((a,b)=>(a[0]-b[0])*sin(angle))
+ for(let [x,h] of spars){
+  const px=x*cos(angle),py=x*sin(angle)
+  g.setTransform(base);g.translate(px,py)
+  path('M0 0V-'+h,'transparent','#402617',3)
+  path('M-5 0L0 -'+h+'L12 0','transparent','#dec59b',.9)
+  for(let j=1;j<=2;j++){
+   g.save();g.translate(0,-h*(j===1?.35:.76));g.rotate(angle+sin(windDir-angle)*.23)
+   let r=h/46*(j===1?1:.74)
+   g.scale(r,r)
+   path('M-6 -36V36','transparent','#36231b',3)
+   let grad=g.createLinearGradient(-7,0,21,0)
+   ;['#a86c42','#efcca0','#fff8dd','#e6ae70'].forEach((v,i)=>grad.addColorStop(i/3,v))
+   path('M-6 -34 Q0 0 -6 34 L16 28Q28 0 16 -28Z',grad,'#895632')
+   for(let k=-20;k<=20;k+=10)path('M-3 '+k+'Q8 '+(k+1)+' 19 '+k,'transparent','#a9784e80',.9)
+   g.restore()
+  }
+  g.translate(0,-h);g.rotate(windDir)
+  path('M0 0Q8 -5 16 '+(sin(clock*5)*3)+'L28 -3L23 2L28 7Q13 3 0 8Z','#ce3f21','#ffe29d',1)
+ }
+ g.restore()
+}
+
 function paint(u){
  const w=innerWidth,h=innerHeight,k=Math.min(1.6,devicePixelRatio,1900/w)
  if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}
@@ -1115,6 +1398,7 @@ function paint(u){
  g.fillStyle='rgba(222,255,255,'+(.56*Math.max(0,sin(i*23+t*2))**9)+')';g.fillRect(x,y,2+i%11,1.4)
  }
  if(night||storm){g.fillStyle=night?'#00133099':'#11202f66';g.fillRect(-W,-H,2*W,2*H)}
+ life(W,H,t)
  for(let p of trail){
  let l=travel-p.s
  g.save();g.translate(p.x-ox,p.y-oy);g.rotate(p.a)
@@ -1126,13 +1410,17 @@ function paint(u){
  g.restore()
  }
  if(manual||track.length>1)landscape(W,H)
+ if(manual)objectsAtSea(W,H)
+ $('salvage').hidden=!manual||!salvage
+ if(salvage)$('salvage').textContent=salvage.distress?'救援':'打捞'
  g.save();g.rotate(goal);g.shadowColor='#372007';g.shadowBlur=5
  path('M105 -12L129 0 105 12 110 0Z','#ffcc59','#fff3c1',2)
  path('M136 0H169','transparent','#ffdf88',2);g.restore()
- g.save();if(manual||track.length>1)g.scale(.32,.32);ship();g.restore()
+ g.save();if(manual||track.length>1)g.scale(.45,.45);flagship();g.restore()
  if(storm)for(let i=0;i<240;i++){g.fillStyle='#daefff70';g.fillRect(i*173%W-W/2,(i*97+t*470)%H-H/2,1,12)}
+ $('weatherSea').textContent=clock<toastUntil?toast:manual?('风向 '+deg(windDir)+' · 流向 '+deg(flowDir)+' · '+(shoal?'浅滩 · 减速':'旗舰耐久 '+s.navy[0].hp+'%')):'已测绘 '+Object.keys(journal().cells).length+' 格 · 探险声望 '+journal().fame
  if(manual||track.length>1){
-  const label=manual?(near>=0?ports[near]+' · 可进港':moored?(coastal?'已登陆 · 海岸测绘完成':'已抛锚'):blocked?'浅滩阻挡 · 转舵或登陆':coastal?'可靠岸':'自由航行'):'循迹返回航线'
+  const label=manual?(near>=0?ports[near]+' · 可进港':moored?(coastal?'已登陆 · 可探险':'已抛锚'):blocked?'浅滩阻挡 · 转舵或登陆':coastal?'可靠岸':'自由航行'):'循迹返回航线'
   $('legName').textContent=label+'　'+coords()
   $('bearing').textContent=(+rate.value?'船首 '+deg(heading):'暂停')+' · '+ports[back?s.p:target]+' '+deg(goal)+' · 已航 '+daysUsed.toFixed(1)+' 天'
   $('sailed').hidden=true
