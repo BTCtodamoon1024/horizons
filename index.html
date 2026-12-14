@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.1.12</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.13</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -945,7 +945,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.12　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.13　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -1014,7 +1014,7 @@ body.underway{overflow:hidden}
 .underway #bridge #chart{top:23%;width:29vw}
 }
 @media(max-height:520px){#voyage small{display:none}}
-</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.12</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.13</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <style>
 .underway #bridge #chart{display:none!important}
@@ -2112,5 +2112,74 @@ body{max-width:none;width:100%;padding:clamp(8px,1.2vw,24px);min-height:100dvh}
  }
  draw=(...args)=>{baseDraw(...args);refreshHome()}
  refreshHome()
+})()
+</script>
+<style>
+#portLine13{grid-column:1/-1;display:flex;gap:7px;flex:1;min-width:0}
+#portLine13 #destination{flex:1;min-width:0}
+#portLine13 button{padding:5px 9px;white-space:nowrap}
+#ports13{box-sizing:border-box;width:min(580px,96vw);height:min(660px,90dvh);padding:16px;background:linear-gradient(150deg,#143e49,#081e29);color:#ffe6b6;border:1px solid #af9161;border-radius:12px;text-align:left}
+#ports13[open]{display:flex;flex-direction:column;gap:12px}
+#ports13::backdrop{background:#021219ad}
+#ports13>div:first-child,#ports13 button.route{display:flex;align-items:center;justify-content:space-between}
+#ports13 strong{font-size:20px}
+#ports13 input[type=search]{background:#081f29;color:#fff3d5;border:1px solid #61828a;border-radius:6px;padding:10px;font:16px system-ui;width:100%;box-sizing:border-box}
+#ports13 input::placeholder,#ports13 small,#ports13 label{font:14px system-ui;color:#bed6d9}
+#ports13 label{display:flex;gap:6px;align-items:center}
+#ports13 input[type=checkbox]{width:17px;height:17px;accent-color:#ecc88d}
+#ports13 output{margin-left:auto}
+#portRows13{overflow:auto;overscroll-behavior:contain;flex:1}
+#ports13 button.route{width:100%;background:transparent;border:0;border-bottom:1px solid #ffffff24;border-radius:0;text-align:left;padding:11px 8px;font:16px system-ui;color:#ffe4af}
+#ports13 button.route:is(:hover,:focus-visible,[aria-current=true]){background:#20596a;border-radius:6px}
+#ports13 small{display:block;margin-top:3px}
+#ports13 .route span:last-child{text-align:right;color:#fff5de}
+#ports13 small.ok{color:#8de0ca}
+#ports13 small.low{color:#ffb392}
+</style>
+<dialog id="ports13" aria-label="比较航线">
+<div><strong>比较航线</strong><button aria-label="关闭航线比较" onclick="this.closest('dialog').close()">关闭 ×</button></div>
+<input type="search" autofocus aria-label="搜索港口或地区" placeholder="搜索港口或地区">
+<label><input type="checkbox">仅看补给充足的航线<output></output></label>
+<div id="portRows13"></div>
+</dialog>
+<script>
+;(()=>{
+ const modal=document.getElementById('ports13'), rows=modal.querySelector('#portRows13')
+ const [search,safe]=modal.querySelectorAll('input')
+ const line=document.createElement('div'), open=document.createElement('button')
+ line.id='portLine13'
+ destination.before(line)
+ line.append(destination,open)
+ open.textContent='比较航线'
+ open.setAttribute('aria-haspopup','dialog')
+ let routes=[]
+ function render(){
+  const q=search.value.trim()
+  rows.replaceChildren()
+  for(const {i,name,area,n,miles} of routes){
+   if((safe.checked&&n>s.f)||!(name+' '+area).includes(q))continue
+   const b=document.createElement('button'),left=document.createElement('span'),right=document.createElement('span')
+   const sub=document.createElement('small'),food=document.createElement('small')
+   b.className='route'
+   if(i===target)b.setAttribute('aria-current','true')
+   left.textContent=(i===target?'✓ ':'')+name
+   sub.textContent=area+' · '+miles+' 海里'
+   right.textContent=n+' 天'
+   food.textContent=n>s.f?'缺 '+(n-s.f)+' 天补给':'余粮 '+(s.f-n)+' 天'
+   food.className=n>s.f?'low':'ok'
+   left.append(sub);right.append(food);b.append(left,right)
+   b.onclick=()=>{modal.close();plan(i)}
+   rows.append(b)
+  }
+  modal.querySelector('output').textContent=rows.childElementCount+' 条'
+  if(!rows.childElementCount)rows.textContent='没有符合条件的航线，请调整搜索词或补给筛选。'
+  rows.scrollTop=0
+ }
+ open.onclick=()=>{
+  modal.querySelector('strong').textContent=ports[s.p]+' 出发 · 按航时排序'
+  routes=ports.map((name,i)=>({name,i})).filter(r=>r.i!==s.p).map(({i,name})=>({i,name,area:regions[i][0],n:duration(i),miles:Math.round(seaMiles(s.p,i))})).sort((a,b)=>a.n-b.n||a.miles-b.miles)
+  search.value='';safe.checked=false;render();modal.showModal()
+ }
+ search.oninput=safe.onchange=render
 })()
 </script>
