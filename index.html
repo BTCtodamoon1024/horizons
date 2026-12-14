@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.1.8</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.9</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -945,7 +945,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.8　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.9　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -1014,7 +1014,7 @@ body.underway{overflow:hidden}
 .underway #bridge #chart{top:23%;width:29vw}
 }
 @media(max-height:520px){#voyage small{display:none}}
-</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.8</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.9</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <style>
 .underway #bridge #chart{display:none!important}
@@ -1341,7 +1341,7 @@ function consumeDays(){
 }
 function begin(){
  daysUsed=charged=short=0;emptyDay=false;consumeDays()
- visitors=[];lastLife=simTime=0;camX=camY=screenX=screenY=undefined
+ viewOrigin=null;visitors=[];lastLife=simTime=0;camX=camY=screenX=screenY=undefined
  oldMap=worldwide;worldwide=true;zoom=10;chartDraw()
  ground.src='planet.jpg'
  nextInset=0;localCourse=new Path2D(course.getAttribute("d"));len=course.getTotalLength();heading=goal=aim(0);storm=weather()===3
@@ -1452,6 +1452,7 @@ function visitorLand(x,y){
  return (manual||track.length>1)&&dry(cycle(X+x-ox/K),Y+y-oy/K)
 }
 function populate(kind,W,H,initial){
+ if(kind==="ship"&&!manual&&track.length<=1){W/=1.55;H/=1.4}
  const bird=kind==='bird',trader=kind==='ship'
  for(let tries=0;tries<28;tries++){
   let a=(Math.random()-.5)*W,b=(Math.random()-.5)*H
@@ -1502,13 +1503,27 @@ function moveVisitor(v,elapsed){
   while(v.wake.length&&simTime-v.wake[0].t>2.7)v.wake.shift()
  }
 }
-function life(W,H,t){
+let viewOrigin=null
+function life(W,H,t,local,viewX,viewY){
+ // Offshore traffic crosses the frame on independent courses. Keep the
+ // whole wake in that same frame, even while the camera recenters.
+ if(!local&&viewOrigin){
+  const shiftX=(viewX-viewOrigin.x)/K,shiftY=(viewY-viewOrigin.y)/K
+  for(const v of visitors){
+   if(v?.kind!=='ship')continue
+   v.x+=shiftX;v.y+=shiftY
+   for(const p of v.wake){p.x+=shiftX;p.y+=shiftY}
+  }
+ }
+ viewOrigin={x:viewX,y:viewY}
  const elapsed=Math.max(0,simTime-lastLife)
  lastLife=simTime
  const initial=!visitors.length
  if(initial)visitors=Array.from({length:14},(_,i)=>populate(i<6?'bird':i<10?'fish':'ship',W,H,true))
  if(elapsed)visitors.forEach((v,i)=>{
-  if(!v||(v.kind!=='bird'&&visitorLand(v.x,v.y))||Math.abs((v.x-ox/K)*K)>W/2+125||Math.abs((v.y-oy/K)*K)>H/2+125){
+  const offshore=v?.kind==='ship'&&!local
+  const rangeX=offshore?W/3.1:W/2,rangeY=offshore?H/2.8:H/2
+  if(!v||(v.kind!=='bird'&&visitorLand(v.x,v.y))||Math.abs((v.x-ox/K)*K)>rangeX+125||Math.abs((v.y-oy/K)*K)>rangeY+125){
    visitors[i]=populate(i<6?'bird':i<10?'fish':'ship',W,H,false)
   }else moveVisitor(v,elapsed)
  })
@@ -1764,7 +1779,7 @@ function paint(u){
  const W=w/scale,H=h/scale
  const wide=W+2*Math.abs(sx)/scale,tall=H+2*Math.abs(sy)/scale
  g.save();g.translate(-sx/scale,-sy/scale);water(W,H,t,ox-sx/scale,oy-sy/scale);g.restore()
- life(W*1.55,H*1.4,t)
+ life(W*1.55,H*1.4,t,local,ox-sx/scale,oy-sy/scale)
  g.save()
  const wakeScale=local?.42:party.length===1?1:.76
  for(let wi=0;wi<trail.length;wi+=2){const p=trail[wi]
