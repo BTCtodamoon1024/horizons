@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.1.10</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.11</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -945,7 +945,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.10　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.11　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -1014,7 +1014,7 @@ body.underway{overflow:hidden}
 .underway #bridge #chart{top:23%;width:29vw}
 }
 @media(max-height:520px){#voyage small{display:none}}
-</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.10</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.11</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <style>
 .underway #bridge #chart{display:none!important}
@@ -2023,5 +2023,90 @@ draw=function(...args){
  if(el('status').textContent.includes('禁止'))note.textContent=el('status').textContent
 }
 draw()
+})()
+</script>
+<style>
+body{max-width:none;width:100%;padding:clamp(8px,1.2vw,24px);min-height:100dvh}
+#town[open]{box-sizing:border-box;width:98vw;max-width:98vw;height:97dvh;max-height:97dvh;display:flex;flex-direction:column;margin:auto}
+#town>header,#town>#room,#town>#receipt{flex:none}
+#town #bay{flex:1 0 265px;aspect-ratio:auto;width:100%;background-size:cover}
+#town #bay:is(.north,.south){background-size:max(100%,300cqh) 200%;background-position:center top}
+#town #bay.north{background-position:center bottom}
+#town #bay:is(.north,.south){container-type:size;background-image:none;isolation:isolate}
+#town #bay:is(.north,.south)::before{content:"";position:absolute;inset:0;background:url(coast.png) center top/max(100%,300cqh) 200% no-repeat;z-index:-1}
+#town #bay.north::before{background-position:center bottom}
+#town header #city{margin:0 auto 0 0}
+#plan10 h3{flex:1 0 auto}
+#plan10 h3.north,#plan10 h3.south{background-image:linear-gradient(0deg,#071d29 0%,#06192510 90%),url(coast.png);background-size:cover,100% 200%;background-position:center,center bottom}
+#plan10 h3.south{background-position:center,center top}
+#readout11 .hullPic{flex:none;border-radius:5px;margin:0}
+@media(max-width:540px){#town #city{width:100%}#town header{padding:6px 10px}#town #room .stockPort:disabled{display:none}}
+#town #room{min-height:0;padding:14px 2%}
+#town #receipt{padding:5px 2%}
+#town #bay button{font-size:clamp(15px,1.2vw,22px)}
+#town #city{font-size:clamp(14px,1vw,19px)}
+#workspace10{grid-template-columns:minmax(0,1fr) clamp(310px,24vw,510px);align-items:stretch;gap:clamp(10px,1vw,20px)}
+#bridge{margin:0;min-width:0;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0}
+#bridge #chart{flex:1 0 auto;height:clamp(43vw,calc(100dvh - 220px),50vw);max-height:none;aspect-ratio:auto;width:100%;border-radius:6px 6px 0 0}
+#log11{padding:12px 18px;background:#0f303c;border:1px solid #46616a;border-top:none;border-radius:0 0 6px 6px;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:20px;align-items:center}
+#log11 b{font-size:17px;letter-spacing:2px;color:#f3d192}
+#log11 span{font:14px/1.6 system-ui;color:#d2e1df}
+#log11 #note{font-weight:400;padding:0;font:14px/1.6 system-ui;letter-spacing:0;color:#97c6ca;grid-column:2}
+#plan10{display:flex;flex-direction:column;min-width:0}
+#plan10 h3{display:flex;align-items:end;padding:18px;font-size:22px;box-sizing:border-box;min-height:clamp(96px,16vh,240px);background:linear-gradient(0deg,#071d29 0%,#06192510 90%),url(west.png) center 58%/cover;text-shadow:0 2px 6px #000;border-radius:6px 6px 0 0}
+#plan10 #compass{gap:12px;padding:16px 18px 0}
+#plan10 #departure{padding:14px 18px 4px}
+#readout11{margin-top:auto;padding:14px 18px;border-top:1px solid #ffffff20;background:linear-gradient(110deg,#103644,#071d27);display:flex;flex-wrap:nowrap;gap:12px;font:14px/1.7 system-ui;color:#bfd8db}
+#readout11 .hullPic{width:27%;max-height:105px;object-fit:contain}
+#readout11 strong{display:block;color:#f1d29e;font-size:16px}
+@media(min-width:1600px){
+#mainNav button,#plan10 :is(small,button,select,label,#routeInfo,#outlook),#log11 span,#readout11,#info{font-size:clamp(16px,1vw,21px)}
+#plan10 #departure>div+div{margin-top:16px}
+#plan10 #stockLabel,#readout11 strong,#log11 b{font-size:21px}
+}
+@media(max-height:800px) and (min-width:901px){
+#plan10 h3{min-height:70px;padding:10px 16px}
+#plan10 #compass{gap:6px;padding-top:9px}
+#plan10 #departure{margin-top:8px;padding-top:9px}
+#readout11{padding:8px 15px}
+#readout11 .hullPic{width:67px}
+}
+@media(max-width:900px){
+#town #bay button{font-size:14px;padding:6px}
+#town #city{font-size:12px}
+#town #room{padding:10px 3%}
+#town #bay{flex-basis:250px}
+#bridge #chart{height:clamp(210px,34dvh,71vw);flex:none}
+#plan10 h3{display:none}
+#plan10 #compass{gap:6px;padding:9px 11px 0}
+#plan10 #departure{padding:9px 11px}
+#readout11{padding:8px 12px;font-size:13px}
+#readout11 .hullPic{height:auto;width:min(19%,62px)}
+#log11{display:block;padding:7px 10px}
+#log11 b,#log11 span,#log11 #note{font-size:12px;letter-spacing:0}
+#log11 b{margin-right:10px}
+}
+@media(max-height:500px){#town #bay{flex-basis:180px}}
+</style>
+<script>
+;(()=>{
+ const panel=document.createElement('section'),log=document.createElement('section')
+ panel.id='readout11';log.id='log11'
+ 
+ log.innerHTML='<b>港口快讯</b><span></span>'
+ bridge.append(log);log.append(note);plan10.append(panel)
+ const baseDraw=draw
+ function refreshHome(){
+  const w=watchState()
+  panel.innerHTML=paintHull(s.navy[0].t)+'<span></span>'
+  plan10.querySelector('h3').className=[5,6,7,8,9].includes(s.p)?'north':[14,15,16,19,23].includes(s.p)?'south':''
+  const text=panel.lastElementChild
+  const title=document.createElement('strong')
+  title.textContent=ships[s.navy[0].t]+' · '+convoy().length+' 艘出航'
+  text.replaceChildren(title,'士气 '+w.morale+'　疲劳 '+w.fatigue,document.createElement('br'),riskText.textContent)
+  log.querySelector('span').textContent=dailyNews.textContent
+ }
+ draw=(...args)=>{baseDraw(...args);refreshHome()}
+ refreshHome()
 })()
 </script>
