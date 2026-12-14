@@ -43,7 +43,7 @@ text:hover{fill:gold}table{width:100%;text-align:center;background:#102f40}td{bo
 <dialog id="fireside"></dialog>
 <script src="dock.js"></script><script src="tavern.js"></script>
 <dialog id="roster">
-<header><h3>人物与酒馆 · V1.1.9</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
+<header><h3>人物与酒馆 · V1.1.10</h3><span id="funds"></span><button onclick="roster.close()">返回 ×</button></header>
 <nav id="skills"></nav>
 <small>随船靠港忠诚 +3，出发时士气低于 40 则 −3。首次实现心愿额外 +12，忠诚满 70 日薪减 1 金。</small><article id="crewCards"></article>
 <details><summary>航海日志 · 近期记录</summary><ol id="chronicle"></ol></details>
@@ -143,7 +143,7 @@ function shipSpeed(){
 function rest(){
  if(sailing)return
  const w=watchState(),fee=active(3)?0:20
- if(s.g<fee)return alert('现金不足，可返回海图帮工一天。')
+ if(s.g<fee)return alert('现金不足，可在「更多」中帮工一天。')
  s.g-=fee;advanceDay(1);w.sick=0;w.fatigue=0;w.morale=100
  record('全员休整一天，士气恢复，疾病与疲劳清除。')
  draw('全员休整完毕');if(town.open)visit(0)
@@ -303,7 +303,7 @@ function settle(n,e){
 <button onclick="dockView()">造船厂</button>
 <button onclick="advanceDay(1);s.g+=50;draw('帮工收入50金')">帮工一天</button></div>
 <div><b id="note"></b><button id="job" onclick="s.q=1;draw('把信送到马德拉')"></button></div>
-交易数量 <select id="qty"><option>10</option><option>1</option><option>5</option><option>20</option></select> 吨
+<select id="qty"><option>10</option><option>1</option><option>5</option><option>20</option></select>
 <style>
 #account{margin-top:12px;background:#102f40;color:#f6e6c7;padding:12px;border:1px solid #ba9656;font-variant-numeric:tabular-nums}
 #account div{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center}
@@ -726,7 +726,7 @@ const pnl=v=>Math.abs(v)<.005?'0.00':'<span class="'+(v>0?'gain':'loss')+'">'+(v
 market.rows[0].innerHTML='<th>商品</th><th>持仓（吨）</th><th>本港买入</th><th>本港卖出</th><th>买入均价</th><th>持仓成本</th><th>本港清仓盈亏</th><th>'+ports[target]+'<br>预计卖价 · '+eta+' 天后</th>'
 goods.forEach((a,i)=>{
 let r=market.rows[i+1],n=s.h[i],cost=n*s.avg[i],value=n*sell(i)
-basis+=cost;proceeds+=value
+r.dataset.good=i;basis+=cost;proceeds+=value
 r.cells[0].textContent=a+(sp[s.p]==i?' ✦':'')
 if(!supplies(s.p,i))r.cells[2].textContent='仅收购'
 else r.cells[2].innerHTML+='<button onclick="trade('+i+',1,true)">满</button>'
@@ -878,14 +878,14 @@ function visit(j=5){
 if(sailing)return
 tab=j;receipt.textContent=captain().log[0]||'在酒馆招募伙伴，随船抵达心愿港可提升能力。'
 if(!town.open)town.showModal()
-city.innerHTML='<b>'+ports[s.p]+'港</b>  第 '+s.d+' 天　｜　金币 '+s.g+'　｜　商会声望 '+s.done*10+(s.guild?.open?'　｜　商会净利 '+s.guild.profit:'')
+city.innerHTML='<b>'+ports[s.p]+'港</b>  第 '+s.d+' 天　｜　金币 '+s.g+'<span class="renown10">　｜　商会声望 '+s.done*10+(s.guild?.open?'　｜　商会净利 '+s.guild.profit:'')+'</span>'
 bay.className=[5,6,7,8,9].includes(s.p)?'north':[14,15,16,19,23].includes(s.p)?'south':''
 bay.innerHTML=places.map((a,k)=>{
 let [l,t]=[[35,69],[54,54],[38,34],[15,48],[70,40],[86,27]][k]
 return '<button class="'+(k==j?'sel':'')+'" style="left:'+l+'%;top:'+t+'%" onclick="visit('+k+')">'+a+'</button>'}).join('')
 let o=s.order||offer(),btn=(a,b)=>'<button onclick="'+b+'">'+a+'</button>'
 room.innerHTML=(j==3?paintHull(s.lv):'')+'<strong>'+places[j]+'</strong>　'+[
-'补给 '+s.f+' 天 · 疲劳 '+watchState().fatigue+' · '+(watchState().sick?'染病':'健康')+' '+btn('休整一天 '+(active(3)?0:20)+'金','rest()')+(watchState().clue==null?'':btn('藏宝图 · '+ports[watchState().clue],'markIsland()'))+'<button class="stockPort" onclick="supply()" '+(s.f>=30?'disabled':'')+'>'+(s.f>=30?'补给已满 · 30 天':'补满至 30 天 · '+(30-s.f)*ration()+' 金')+'</button>'+btn('查看航线','town.close();sea.scrollIntoView()'),
+'补给 '+s.f+' 天 · 疲劳 '+watchState().fatigue+' · '+(watchState().sick?'染病':'健康')+' '+btn('休整一天 '+(active(3)?0:20)+'金','rest()')+(watchState().clue==null?'':btn('藏宝图 · '+ports[watchState().clue],'markIsland()'))+'<button class="stockPort" onclick="supply()" '+(s.f>=30?'disabled':'')+'>'+(s.f>=30?'补给已满 · 30 天':'补满至 30 天 · '+(30-s.f)*ration()+' 金')+'</button>'+'',
 regions[s.p][0]+' · 供应 '+exportsAt(s.p)+' '+btn('打开交易表','town.close();account.scrollIntoView()'),
 btn('招募伙伴 · 酒馆交谈','manage()')+'打听前往 '+ports[target]+' 的商机 '+btn('问老板','hint();room.append(note.textContent)')+(!s.q?btn('接送信任务','s.q=1;draw();visit(2)'):s.q==1?' 送信到马德拉':' 已送信'),
 ships[s.lv]+'领航 · 全队 '+s.c+' 吨 '+btn('管理舰队','dockView()')+btn('选购新船','dockView(true)'),
@@ -909,7 +909,7 @@ captain();s.bank??=0;s.done??=0
 v2(t)
 orderTag.textContent=s.order?'订单 '+desc(s.order):'已履约 '+s.done+' 单'
 if(here!==s.p){here=s.p;visit(s.order?.p===s.p?5:0)}}
-draw();visit()
+draw();visit(s.order?.p===s.p?5:0)
 </script>
 <style>
 #town{width:min(1220px,94vw,calc((100vh - 225px)*2.25));max-height:95vh}
@@ -945,7 +945,7 @@ body{max-width:min(94vw,2000px);font-size:18px}
 #deck{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px}
 @media(max-width:960px){#bridge{grid-template-columns:1fr 1fr}#bridge #chart{grid-column:1/-1;grid-row:1}#flagPanel .hullPic{display:none}}
 </style>
-<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.9　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
+<dialog id="drydock"><header><button style="float:right" onclick="drydock.close()">返回 ×</button><b>造船厂 · V1.1.10　</b><button onclick="dockView()">我的舰队</button><button onclick="dockView(true)">选购新船</button><div id="dockSummary"></div><div id="dockMsg"></div></header><main id="dockList"></main></dialog>
 <script>
 const bridge=document.createElement('div')
 bridge.id='bridge'
@@ -1014,7 +1014,7 @@ body.underway{overflow:hidden}
 .underway #bridge #chart{top:23%;width:29vw}
 }
 @media(max-height:520px){#voyage small{display:none}}
-</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.9</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
+</style><dialog id="fieldTrip"></dialog><dialog id="bookSea"><h2>探险图鉴 · V1.1.10</h2><div id="bookText"></div><button onclick="bookSea.close()">返回海图</button></dialog>
 <div id="voyage" hidden>
 <style>
 .underway #bridge #chart{display:none!important}
@@ -1822,5 +1822,206 @@ function bill(){
  return charged
 }
 return {begin,step,paint,end,bill,consumeDays,consumed:()=>charged,shortage:()=>short,location,port:()=>port,returned:()=>returned,miles:()=>miles,release:()=>turn(0)}
+})()
+</script>
+<style>
+body{max-width:min(1440px,96vw);box-sizing:border-box;font-size:16px;background:radial-gradient(ellipse at 50% 15%,#123b47,#061923 85%);min-height:100vh}
+body>header:first-of-type{gap:10px;padding:6px 0 16px}
+body>header h2{margin:0;font-size:22px;letter-spacing:3px}
+#info{font:14px/1.6 system-ui;color:#c2dadd}
+#mainNav{display:flex;gap:7px}
+#mainNav button,#town header button,.simple button,#compass button,#tools10 summary{margin:0;background:#123440;border:1px solid #45616a;color:#eee3cc;padding:7px 16px;border-radius:5px;font:15px/1.6 system-ui;cursor:pointer}
+#mainNav button:hover,.simple button:hover,#compass button:hover,#town header button:hover,#tools10 summary:hover{border-color:#f3ce85;color:#ffda91}
+#mainNav button:first-child,#town header button:last-child,.simple button.primary,#launch:not(:disabled){background:linear-gradient(#ffdfa0,#d7a459);color:#251b10;border-color:#f5ce88;font-weight:600}
+#plan10 #launch{background:linear-gradient(#ffdfa0,#d7a459);color:#251b10;border-color:#f5ce88}#plan10 #departure.risk #launch{background:#aa482a;color:white}
+#bridge{display:block;margin:0}
+#bridge #chart{display:block;width:100%;height:auto;max-height:72vh;border:1px solid #a78c55;border-radius:6px;background:#062638}
+#workspace10{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+#plan10{background:linear-gradient(145deg,#133947,#0b2631);border:1px solid #536560;border-radius:7px}
+#plan10 h3{margin:0;padding:14px 18px;color:#f6d298;letter-spacing:3px;border-bottom:1px solid #ffffff25}
+#compass{display:grid;grid-template-columns:1fr auto;background:none;text-align:left;padding:15px 16px 0;gap:9px}
+#compass label,#routeInfo,#compass small,#departure small{font:14px/1.65 system-ui;color:#bcd4d7}
+#destination,#routeInfo,#compass label,#tools10,#endPlan,#hop{grid-column:1/-1;min-width:0;margin:0}
+#destination{width:100%;padding:8px;font-size:16px}
+#tools10 summary{padding:4px 10px;font-size:14px;list-style:inside}
+#tools10 button{padding:5px 9px;margin:4px 4px 0 0;font-size:14px}
+#tools10 small{display:block}
+#plan10 #departure{display:block;background:none;border:0;border-radius:0;border-top:1px solid #ffffff25;padding:12px 16px;margin:14px 0 0}
+#departure strong{font-size:17px}
+#stockBar{margin:6px auto}
+#departure>div+div{margin-top:10px}
+#departure #modeSea,#departure #launch{margin:0;padding:10px;width:47%}
+#departure #launch{width:50%;margin-left:3%}
+#stockUp:disabled:has(+[hidden]):not(.low){display:none}
+#departure #outlook{font-size:14px}
+#departure #stockPrice{font-size:12px}
+#note{font-size:14px;color:#b6ced1;display:block;padding-top:10px}
+#town header{justify-content:flex-end}#town header [hidden],#deck [hidden]{display:none!important}#city{margin:0 auto 0 0}#town header{gap:9px}
+#town #room:empty,#town #receipt:empty{display:none}
+.simple{padding:0;width:min(95vw,620px);max-height:92dvh;box-sizing:border-box;border:1px solid #ae915f;color:#eae4d1;background:#0d2935;border-radius:9px;box-shadow:0 18px 80px #0009;font-size:15px}
+.simple::backdrop{background:#02141dd9}
+.simple header{position:sticky;top:0;padding:12px 18px;background:#103341;z-index:3;border-bottom:1px solid #537078}
+.simple h3{margin:0;letter-spacing:2px;color:#ffda97}
+.simple section,.simple details{padding:14px 18px}
+.simple details{border-top:1px solid #ffffff21}
+.simple summary{cursor:pointer;color:#efce94}
+#moreLinks,#deck{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start}
+#moreLinks button{flex:auto}
+#more10 #flagPanel .hullPic{display:none}
+#more10 aside{margin:10px 0}
+#more10 #deck{margin-top:10px}
+#market10{width:min(980px,96vw)}
+#market10 #account{margin:0;border:none;background:#081f2b}
+#account div{gap:8px 20px}#account b{font-size:18px}
+#account strong{flex-basis:100%}
+#market10 main{display:grid;grid-template-columns:1fr 310px;align-items:start}
+#list10{display:block;padding:12px}
+#list10 button,#list10 .columns{display:grid;grid-template-columns:1.4fr .7fr .8fr .8fr 1fr;align-items:center;text-align:right;padding:11px 8px;width:100%;box-sizing:border-box;border:none;border-radius:0;background:none;border-bottom:1px solid #ffffff18;font-variant-numeric:tabular-nums}
+#list10 button span:first-child,#list10 .columns span:first-child{text-align:left}
+#list10 button[aria-pressed=true],#list10 button:hover{background:#235261;color:#ffdc97;box-shadow:inset 3px 0 #edbe75}
+#list10 .columns{font-size:13px;color:#abcdd3}
+#list10 button span:last-child{color:#8ce1d0}
+#deal10{background:#163a46;margin:12px;border-radius:6px;padding:14px;position:sticky;top:72px}
+#deal10 p{margin:8px 0;color:#d2e4e3}
+#deal10 button{padding:6px 10px;margin:3px 4px 3px 0}
+#deal10 button:disabled{opacity:.5}
+#deal10 output{display:block;color:#95ecd1}
+#market10 footer{padding:10px 16px;color:#a8c6cf;font-size:13px}
+#market10 footer button{margin-right:10px;font-size:13px}
+#deal10 .cargo{vertical-align:middle;margin-right:8px}
+@media(max-width:900px){
+body{padding:8px;max-width:100%}
+body>header:first-of-type{padding:0 0 9px;gap:5px}body>header h2{font-size:18px}
+#info{order:3;width:100%;font-size:12px}
+#workspace10,#market10 main{display:block}#plan10{margin-top:8px}
+#plan10 h3{display:none}
+#compass{display:flex;align-items:center;gap:6px;padding:9px 11px 0}
+#compass label{display:none}#destination{flex:1;width:45%;font-size:14px}
+#tools10[open],#routeInfo{width:100%}
+#plan10 #departure{padding:9px 11px;margin-top:7px}
+#departure>div+div{margin-top:5px}#departure #outlook,#departure small,#routeInfo{font-size:13px}
+#mainNav button,#town header button{padding:6px 10px;font-size:14px}
+.renown10{display:none}#city{width:auto;font-size:12px}#city b{margin-right:5px}#town #city{line-height:1.55}#town header{justify-content:flex-end;padding:8px;gap:6px}
+#bay{aspect-ratio:1.55}#bay button{font-size:14px;padding:6px}
+#room button{padding:7px}
+#market10 #list10{max-height:30dvh;overflow:auto;padding:0 9px}
+#list10 .columns{position:sticky;top:0;background:#0d2935}
+#list10 button,#list10 .columns{font-size:13px;padding:8px 4px}
+#deal10{position:static;margin:6px;padding:10px}
+#market10 #account{font-size:12px;padding:8px}
+#account div{gap:4px 12px}#account b{font-size:14px}
+.simple header{padding:8px 12px}
+}
+@media(max-width:540px){#mainNav{width:100%}#mainNav button{flex:1}#info{order:0;width:auto}body>header h2{display:none}}
+</style>
+<dialog id="more10" class="simple"><header><h3>更多</h3><button onclick="more10.close()">返回 ×</button></header><section id="moreLinks"></section>
+<details id="reports10"><summary>船队状况与港口消息</summary></details>
+<details id="audio10"><summary>音乐、音效与航行倍速</summary></details>
+<details id="misc10"><summary>帮工、委托与存档</summary></details></dialog>
+<dialog id="market10" class="simple"><header><h3>交易所</h3><button onclick="market10.close()">返回 ×</button></header>
+<main><section id="list10"></section><section id="deal10"></section></main>
+<footer><button id="all10"></button>单价为金 / 吨，目标港卖价为预计到港价。盈亏按本港清仓计算，不含航费。</footer></dialog>
+<script>
+;(()=>{
+const el=id=>document.getElementById(id)
+const qty=el("qty")
+const button=(label,fn)=>{let b=document.createElement('button');b.textContent=label;b.onclick=fn;return b}
+const menu=()=>more10.showModal()
+const top=document.createElement('nav');top.id='mainNav'
+document.querySelector('body>header').append(top)
+const startTrade=()=>{all=false;selected=-1;feedback='';update();market10.showModal();market10.scrollTop=list10.scrollTop=0}
+top.append(button('交易所',startTrade),button('港口',()=>visit(s.order?5:0)),button('舰队',()=>dockView()),button('更多',menu))
+const head=town.querySelector('header')
+const exit=head.lastElementChild
+for(const node of [...head.children])if(node!==city&&node!==exit)node.hidden=true
+exit.before(button('更多',menu))
+bay.addEventListener('click',e=>{
+ if(e.target.textContent==='交易所'){e.stopPropagation();startTrade()}
+},true)
+const work=document.createElement('main');work.id='workspace10'
+const route=document.createElement('section');route.id='plan10'
+route.innerHTML='<h3>航行计划</h3>'
+bridge.before(work);work.append(bridge,route)
+route.append(compass,departure)
+const tools=document.createElement('details');tools.id='tools10';tools.innerHTML='<summary>海图工具</summary>'
+for(const n of [...compass.children])if(![destination,routeInfo,hop,endPlan,discoveries].includes(n))tools.append(n)
+const label=document.createElement('label');label.htmlFor='destination';label.textContent='目的港'
+compass.prepend(label);compass.append(tools)
+const open=fn=>()=>{more10.close();fn()}
+moreLinks.append(button('船长与伙伴',open(()=>manage())),button('商会',open(()=>companyView())),button('世界情报',open(()=>intel())),button('探险图鉴',open(()=>{town.close();discoveries.click()})),button('航海日志',open(()=>{manage();chronicle.scrollIntoView()})))
+moreLinks.after(discoveries);discoveries.hidden=true
+const jobs=job.parentElement,help=jobs.previousElementSibling
+const alerts=document.createElement('section')
+alerts.style.cssText='font:14px/1.7 system-ui;color:#ffca85'
+alerts.setAttribute('aria-live','polite')
+route.append(alerts)
+work.after(note);note.setAttribute('role','status')
+help.firstElementChild.remove()
+misc10.append(help,jobs,el('status'),document.querySelector('body>button'))
+const reputation=document.createElement('p')
+reports10.append(reputation,bridge.firstElementChild,bulletinBar,report)
+for(const n of [...deck.children]){if(n.classList.contains('musicBtn'))break;n.hidden=true}
+audio10.append(deck)
+rate.setAttribute('aria-label','航行倍速')
+rate.before(document.createTextNode('航行倍速 '))
+const wrap=market.parentElement
+wrap.hidden=true;wrap.style.display='none'
+
+qty.setAttribute('aria-label','交易吨数');qty.hidden=true
+market10.querySelector('header').after(account)
+let selected=-1,all=false,feedback=''
+function update(){
+ const eligible=i=>supplies(s.p,i)||s.h[i]>0
+ const ids=goods.map((_,i)=>i).filter(i=>all||eligible(i)).sort((a,b)=>Number(supplies(s.p,b))-Number(supplies(s.p,a))||Number(s.h[b]>0)-Number(s.h[a]>0))
+ if(!ids.includes(selected))selected=ids[0]
+ const rows=[...market.rows].slice(1)
+ const row=i=>rows.find(r=>Number(r.dataset.good)===i)
+ account.querySelector('small').hidden=true
+ account.querySelector('small').style.display='none'
+ account.querySelector('strong').textContent=ports[s.p]+'港　'+s.g+' 金　货舱 '+load()+' / '+s.c+' 吨'
+ const y=list10.scrollTop
+ list10.innerHTML='<div class="columns"><span>商品</span><span>持仓</span><span>买入</span><span>卖出</span><span>'+ports[target]+'<br>'+days()+'天后</span></div>'
+ for(const i of ids){
+ const b=button('',()=>{selected=i;feedback='';update();list10.querySelector('[aria-pressed=true]').focus({preventScroll:true})})
+ b.setAttribute('aria-pressed',String(i===selected))
+ for(const v of [goods[i]+(i===sp[s.p]?' ✦':''),s.h[i]+'吨',supplies(s.p,i)?price(i):'—',sell(i),row(i).cells[7].textContent]){
+ const cell=document.createElement('span');cell.textContent=v;b.append(cell)}
+ list10.append(b)
+ }
+ list10.scrollTop=y
+ all10.textContent=all?'只看可交易':'全部报价'
+ const i=selected,n=s.h[i],avg=s.avg[i],max=Math.min(s.c-load(),Math.floor(s.g/price(i)))
+ deal10.innerHTML='<h3>'+row(i).cells[0].innerHTML+'</h3><p>'+(n?'均价 '+avg.toFixed(2)+' · 成本 '+(avg*n).toFixed(2)+'<br>本港清仓盈亏 '+((sell(i)-avg)*n).toFixed(2)+' 金':'尚未持有')+'</p>'
+ if(!eligible(i)){qty.hidden=true;market10.append(qty)};const output=document.createElement('output');output.textContent=feedback
+ if(eligible(i)){
+ qty.hidden=false;deal10.append('数量 ',qty,' 吨')
+ const actions=document.createElement('section');actions.style.padding='8px 0'
+ const add=(k,count,bulk,title)=>{
+ const b=button(title,()=>{trade(i,k,bulk);feedback=goods[i]+' · '+note.textContent;update()})
+ b.disabled=!count||count>(k>0?max:n)
+ if(!bulk)b.className='primary'
+ actions.append(b)}
+ if(supplies(s.p,i)){add(1,+qty.value,false,'买入 · '+price(i)*qty.value+'金');add(1,max,true,'买满 '+max+'吨')}
+ if(n){if(supplies(s.p,i))actions.append(document.createElement('br'));add(-1,+qty.value,false,'卖出 · '+sell(i)*qty.value+'金');add(-1,n,true,'清仓 '+n+'吨')}
+ deal10.append(actions)
+ if(![...actions.querySelectorAll('button')].some(b=>!b.disabled))deal10.append(load()>=s.c?'货舱已满':'金币不足')
+ }else deal10.append('本港仅收购，船上暂无此货。')
+ deal10.append(output)
+}
+qty.onchange=update;all10.onclick=()=>{all=!all;update();list10.scrollTop=0}
+const old=draw
+draw=function(...args){
+ old(...args)
+ reputation.textContent='商会声望 '+s.done*10+(s.guild?.open?' · 商会净利 '+s.guild.profit:'')
+ stockUp.classList.toggle('low',s.f<30)
+ const w=watchState()
+ alerts.replaceChildren()
+ if(s.order)alerts.append(button((s.order.p===s.p?'本港合同 · ':'合同 · ')+ports[s.order.p],()=>visit(5)))
+ if(w.fatigue>=70||w.morale<40||w.sick)alerts.append(button('船员状态不佳 · 去休整',()=>visit(0)))
+ if(s.navy.some(v=>v.hp<35))alerts.append(button('船只受损 · 检修',()=>dockView()))
+ alerts.style.padding=alerts.childElementCount?'0 12px 12px':'0'
+ if(el('status').textContent.includes('禁止'))note.textContent=el('status').textContent
+}
+draw()
 })()
 </script>
